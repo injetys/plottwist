@@ -1,0 +1,759 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Every Cross Reference</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="344,000 links between Bible verses, drawn as arcs. Click any chapter to read it and follow its connections.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=Figtree:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a full-width arc field (the whole Bible, Genesis left to Revelation right), then a reader for the selected chapter beside a column of findings. */
+:root {
+  --bg: #f3f4f6;
+  --surface: #ffffff;
+  --ink: #16181d;
+  --muted: #5b6070;
+  --line: #d8dbe2;
+  --bar-a: #9aa0ad;
+  --bar-b: #c3c7d0;
+  --accent: #2443c4;
+  --accent-soft: #e3e8fb;
+  --font-verse: "IM Fell English", "Iowan Old Style", Georgia, serif;
+  --font-ui: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-ref: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --arc-light: 41%;
+  --arc-sat: 78%;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0b0c0f; --surface: #14161b; --ink: #e7e8ec; --muted: #8e94a2; --line: #262a33;
+    --bar-a: #6b7180; --bar-b: #3d424e; --accent: #93a9ff; --accent-soft: #1c2546;
+    --arc-light: 60%; --arc-sat: 90%; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0b0c0f; --surface: #14161b; --ink: #e7e8ec; --muted: #8e94a2; --line: #262a33;
+  --bar-a: #6b7180; --bar-b: #3d424e; --accent: #93a9ff; --accent-soft: #1c2546;
+  --arc-light: 60%; --arc-sat: 90%; color-scheme: dark;
+}
+:root { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--bg); color: var(--ink); font: 15px/1.5 var(--font-ui);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 20px 48px;
+}
+[hidden] { display: none !important; }
+a { color: var(--accent); }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wrap { max-width: 1240px; margin: 0 auto; display: grid; gap: 20px; }
+
+header.top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 24px; }
+.home { font-family: var(--font-ref); font-size: 13px; color: var(--muted); text-decoration: none; }
+.home:hover { color: var(--ink); }
+h1 { font-family: var(--font-verse); font-weight: 400; font-size: clamp(30px, 5vw, 52px); line-height: 1.05; margin: 4px 0 0; text-wrap: balance; letter-spacing: -0.01em; }
+.dek { color: var(--muted); max-width: 62ch; margin: 6px 0 0; text-wrap: pretty; }
+
+.field { position: relative; }
+.field canvas { display: block; width: 100%; }
+#base { transition: opacity .25s; }
+.field.focus #base { opacity: .22; }
+#over { position: absolute; inset: 0; pointer-events: none; }
+#hit { position: absolute; inset: 0; cursor: crosshair; touch-action: pan-y; }
+.tip {
+  position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--line);
+  padding: 4px 8px; border-radius: 6px; font-family: var(--font-ref); font-size: 12px; white-space: nowrap;
+  transform: translate(-50%, calc(-100% - 10px));
+}
+.loading { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-family: var(--font-ref); font-size: 13px; }
+
+.controls { display: flex; flex-wrap: wrap; gap: 10px 20px; align-items: center; }
+.search { display: flex; gap: 6px; flex: 1 1 260px; max-width: 380px; }
+.search input {
+  flex: 1; min-width: 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface);
+  font-family: var(--font-ref); font-size: 14px;
+}
+.btn {
+  padding: 8px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); cursor: pointer; font-weight: 600; font-size: 14px;
+}
+.btn:hover { border-color: var(--ink); }
+.btn.primary { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.votes { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.votes label { font-size: 13px; color: var(--muted); }
+.votes input[type=range] { width: 160px; accent-color: var(--accent); }
+.count { font-family: var(--font-ref); font-size: 13px; font-variant-numeric: tabular-nums; }
+.preset { font-size: 13px; background: none; border: 0; color: var(--accent); cursor: pointer; padding: 0; text-decoration: underline; text-underline-offset: 3px; }
+.msg { font-size: 13px; color: var(--muted); }
+
+.cols { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 28px; align-items: start; }
+@media (max-width: 860px) { .cols { grid-template-columns: minmax(0, 1fr); } }
+
+.reader { min-width: 0; }
+.reader-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--line); padding-bottom: 8px; position: sticky; top: env(safe-area-inset-top, 0px); background: var(--bg); z-index: 2; padding-top: 8px; }
+.reader-head h2 { font-family: var(--font-verse); font-weight: 400; font-size: 30px; margin: 0; line-height: 1.1; }
+.reader-head .sub { font-size: 13px; color: var(--muted); font-family: var(--font-ref); }
+.nav { display: flex; gap: 6px; }
+.nav .btn { padding: 6px 10px; font-family: var(--font-ref); font-weight: 500; }
+ol.verses { list-style: none; margin: 0; padding: 0; }
+.verse { border-bottom: 1px solid var(--line); }
+.vrow {
+  display: grid; grid-template-columns: 2.4em minmax(0, 1fr) auto; gap: 10px; align-items: baseline;
+  padding: 10px 6px; cursor: pointer; width: 100%; text-align: left; background: none; border: 0;
+}
+.vrow:hover { background: var(--accent-soft); }
+.verse.open .vrow { background: var(--accent-soft); }
+.vnum { font-family: var(--font-ref); font-size: 12px; color: var(--muted); text-align: right; }
+.vtext { font-family: var(--font-verse); font-size: 19px; line-height: 1.45; }
+.vtext i { color: var(--muted); }
+.vcount { font-family: var(--font-ref); font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.vcount.hot { color: var(--accent); }
+.links { padding: 4px 6px 16px calc(2.4em + 16px); display: grid; gap: 14px; }
+.links h3 { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 4px; font-weight: 600; }
+.links ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.links ul { gap: 4px; }
+.link {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; align-items: baseline;
+  padding: 8px 10px; border-radius: 6px; cursor: pointer; width: 100%; text-align: left; background: none; border: 0;
+}
+.link:hover { background: var(--surface); }
+.link .r { font-family: var(--font-ref); font-size: 13px; color: var(--accent); white-space: nowrap; }
+.link .t { grid-column: 1 / -1; font-family: var(--font-verse); font-size: 17px; line-height: 1.45; color: var(--ink); text-wrap: pretty; }
+.link .t i { color: var(--muted); }
+.link .t sup { font-family: var(--font-ref); font-size: 10px; color: var(--muted); margin-right: 3px; }
+.link .cut { font-family: var(--font-ui); font-size: 12px; color: var(--muted); }
+.link .n { font-family: var(--font-ref); font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.link .sw { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+.vtext mark.anc { background: none; color: inherit; text-decoration: underline; text-decoration-color: var(--accent); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.vtext sup.an { font-family: var(--font-ref); font-size: 10px; color: var(--accent); margin-left: 1px; font-style: normal; }
+.why { display: grid; gap: 14px; }
+.why-note { margin: -8px 0 0; font-size: 13px; color: var(--muted); }
+.grp { display: grid; gap: 2px; }
+.phrase { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; padding: 0 6px; }
+.pw { font-family: var(--font-verse); font-size: 19px; }
+.pc { font-size: 12px; color: var(--muted); }
+.pn {
+  display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px;
+  background: var(--accent); color: var(--bg); font-family: var(--font-ref); font-size: 11px; align-self: center;
+}
+.pn.sm { min-width: 15px; height: 15px; font-size: 10px; margin-right: 4px; vertical-align: 1px; }
+.why-tag { font-family: var(--font-ui); font-size: 12px; color: var(--muted); margin-left: 10px; white-space: normal; }
+.links h3.sect { font-size: 11px; color: var(--ink); border-top: 1px solid var(--line); padding-top: 14px; margin: 4px 0 0; }
+.more { font-size: 13px; background: none; border: 0; color: var(--accent); cursor: pointer; padding: 4px 6px; justify-self: start; }
+.none { font-size: 13px; color: var(--muted); }
+@media (max-width: 560px) {
+  .links { padding-left: 6px; }
+}
+
+aside.facts { display: grid; gap: 22px; }
+.fact h3 { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 6px; font-weight: 600; }
+.fact p { margin: 0; text-wrap: pretty; }
+.jump { font-family: var(--font-ref); font-size: 13px; color: var(--accent); background: none; border: 0; padding: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.fact ol { margin: 0; padding-left: 1.4em; display: grid; gap: 2px; font-size: 14px; }
+.fact ol span { color: var(--muted); font-family: var(--font-ref); font-size: 12px; font-variant-numeric: tabular-nums; }
+.scale { height: 8px; border-radius: 4px; margin: 6px 0 4px; }
+.scale-labels { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+.about { font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 14px; }
+.about p { margin: 0 0 8px; }
+@media (prefers-reduced-motion: reduce) { #base { transition: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div>
+      <a class="home" href="../index.html">plottwist</a>
+      <h1>Every Cross Reference</h1>
+      <p class="dek">Each arc links two verses that a reader of the Bible flagged as related. Short arcs stay close to home; the long violet ones jump between testaments. Hover a chapter to light up its links, click to read it.</p>
+    </div>
+  </header>
+
+  <div class="field" id="field">
+    <canvas id="base"></canvas>
+    <canvas id="over"></canvas>
+    <div id="hit" role="img" aria-label="Arc diagram of Bible cross references, Genesis on the left through Revelation on the right"></div>
+    <div class="tip" id="tip" hidden></div>
+    <div class="loading" id="loading">Loading 344,202 links…</div>
+  </div>
+
+  <div class="controls">
+    <form class="search" id="searchForm" autocomplete="off">
+      <input id="q" type="text" placeholder="Try John 3:16 or Psalms 23" aria-label="Go to a verse or chapter">
+      <button class="btn" type="submit">Go</button>
+    </form>
+    <button class="btn primary" id="random" type="button">Random link</button>
+    <div class="votes">
+      <label for="minv">Minimum votes</label>
+      <input id="minv" type="range" min="0" max="12" step="1" value="5">
+      <span class="count" id="minvLabel"></span>
+      <button class="preset" id="harrison" type="button">Harrison's scale</button>
+    </div>
+    <span class="msg" id="msg" role="status"></span>
+  </div>
+
+  <div class="cols">
+    <section class="reader" id="reader" aria-live="polite">
+      <div class="reader-head">
+        <div>
+          <h2 id="chapTitle">Genesis 1</h2>
+          <div class="sub" id="chapSub"></div>
+        </div>
+        <div class="nav">
+          <button class="btn" id="prev" type="button" aria-label="Previous chapter">←</button>
+          <button class="btn" id="next" type="button" aria-label="Next chapter">→</button>
+        </div>
+      </div>
+      <ol class="verses" id="verses"></ol>
+    </section>
+
+    <aside class="facts" id="facts">
+      <div class="fact">
+        <h3>Arc color</h3>
+        <div class="scale" id="scale"></div>
+        <div class="scale-labels"><span>Same neighborhood</span><span>Across the whole Bible</span></div>
+      </div>
+    </aside>
+  </div>
+</div>
+
+<script>
+(() => {
+const THRESH = [0, 1, 2, 3, 5, 7, 10, 15, 20, 30, 50, 100, 200];
+const $ = id => document.getElementById(id);
+let M, TEXT, NREF, FROM, TO, VOTES, LEN, VCH, OUT_START, IN_ORDER, IN_START, NV, NC;
+let minVotes = 5, selChap = 0, selVerse = 0, hoverChap = -1, focusVerse = -1;
+let arcColors = [];
+
+const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const fmtVerse = s => esc(s.replace(/^#\s*/, "")).replace(/\[([^\]]*)\]/g, "<i>$1</i>");
+const plain = s => s.replace(/[\[\]]/g, "");
+const nf = new Intl.NumberFormat("en-US");
+
+function chapName(ci) { const c = M.chapters[ci]; return M.books[c[0]].name + " " + c[1]; }
+function vref(v) { const ci = VCH[v], c = M.chapters[ci]; return chapName(ci) + ":" + (v - c[2] + 1); }
+function rangeRef(v, len) {
+  if (len <= 1) return vref(v);
+  const c = M.chapters[VCH[v]];
+  return vref(v) + "-" + (v + len - c[2]);
+}
+function slug(v) {
+  const ci = VCH[v], c = M.chapters[ci];
+  return M.books[c[0]].name.toLowerCase().replace(/[^a-z0-9]+/g, "-") + "-" + c[1] + "-" + (v - c[2] + 1);
+}
+
+/* ---------- loading ---------- */
+Promise.all([
+  fetch("meta.json").then(r => r.json()),
+  fetch("kjv.json").then(r => r.json()),
+  fetch("refs.txt").then(r => r.text()).then(b64 => { const bin = atob(b64.trim()); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; })
+]).then(([meta, text, buf]) => {
+  M = meta; TEXT = text; NV = text.length; NC = M.chapters.length;
+  NREF = buf.byteLength / 7;
+  FROM = new Uint16Array(buf, 0, NREF);
+  TO = new Uint16Array(buf, 2 * NREF, NREF);
+  VOTES = new Int16Array(buf, 4 * NREF, NREF);
+  LEN = new Uint8Array(buf, 6 * NREF, NREF);
+  VCH = new Uint16Array(NV);
+  M.chapters.forEach((c, ci) => { for (let j = c[2]; j < c[2] + c[3]; j++) VCH[j] = ci; });
+  OUT_START = new Int32Array(NV + 1);
+  for (let i = 0; i < NREF; i++) OUT_START[FROM[i] + 1]++;
+  for (let v = 0; v < NV; v++) OUT_START[v + 1] += OUT_START[v];
+  IN_START = new Int32Array(NV + 1);
+  for (let i = 0; i < NREF; i++) IN_START[TO[i] + 1]++;
+  for (let v = 0; v < NV; v++) IN_START[v + 1] += IN_START[v];
+  const fill = IN_START.slice(0, NV);
+  IN_ORDER = new Int32Array(NREF);
+  for (let i = 0; i < NREF; i++) IN_ORDER[fill[TO[i]]++] = i;
+  $("loading").hidden = true;
+  buildFacts();
+  setThresholdIndex(THRESH.indexOf(5));
+  if (!routeFromHash()) select(0, 0, false);
+  drawBase();
+  observeSize();
+}).catch(err => {
+  $("loading").textContent = "The link data didn't load. Refresh the page to try again.";
+  console.error(err);
+});
+
+/* ---------- arcs ---------- */
+const field = $("field"), base = $("base"), over = $("over"), hit = $("hit"), tip = $("tip");
+let W = 0, H = 0, BASEY = 0, DPR = 1;
+const BAR_H = 34, LABEL_H = 22;
+
+function xOfVerse(v) { const ci = VCH[v], c = M.chapters[ci]; return (ci + (v - c[2] + 0.5) / c[3]) / NC * W; }
+function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+function isDark() { return css("color-scheme").includes("dark"); }
+function hueFor(d) { return Math.round(Math.pow(d, 0.55) * 285); } // d = chapter distance / NC
+function arcColor(d, a) { return `hsla(${hueFor(d)}, ${css("--arc-sat")}, ${css("--arc-light")}, ${a})`; }
+
+function size() {
+  W = field.clientWidth;
+  const arcH = Math.max(160, Math.min(W * 0.42, 520));
+  BASEY = arcH; H = arcH + BAR_H + LABEL_H;
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  for (const c of [base, over]) {
+    c.width = Math.round(W * DPR); c.height = Math.round(H * DPR);
+    c.style.height = H + "px";
+  }
+  field.style.height = H + "px";
+}
+
+function arcPath(ctx, x1, x2, k) {
+  const cx = (x1 + x2) / 2, rx = Math.abs(x2 - x1) / 2;
+  if (rx < 0.3) return;
+  ctx.moveTo(cx + rx, BASEY);
+  ctx.ellipse(cx, BASEY, rx, rx * k, 0, 0, Math.PI, true);
+}
+
+function drawBase() {
+  if (!M) return;
+  size();
+  const ctx = base.getContext("2d");
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  const k = (BASEY - 4) / (W / 2);
+  const BUCKETS = 36, paths = Array.from({ length: BUCKETS }, () => new Path2D());
+  let n = 0;
+  for (let i = 0; i < NREF; i++) {
+    if (VOTES[i] < minVotes) continue;
+    const a = FROM[i], b = TO[i];
+    const d = Math.abs(VCH[a] - VCH[b]) / NC;
+    const bkt = Math.min(BUCKETS - 1, Math.floor(Math.pow(d, 0.55) * BUCKETS));
+    arcPath(paths[bkt], xOfVerse(a), xOfVerse(b), k);
+    n++;
+  }
+  const dark = isDark();
+  const alpha = Math.max(0.035, Math.min(0.5, 2600 / Math.max(n, 1))) * (dark ? 1 : 1.25);
+  ctx.globalCompositeOperation = dark ? "lighter" : "source-over";
+  ctx.lineWidth = 0.7;
+  for (let bkt = BUCKETS - 1; bkt >= 0; bkt--) {
+    const d = Math.pow((bkt + 0.5) / BUCKETS, 1 / 0.55);
+    ctx.strokeStyle = arcColor(d, alpha);
+    ctx.stroke(paths[bkt]);
+  }
+  ctx.globalCompositeOperation = "source-over";
+  drawBars(ctx);
+  drawOverlay();
+}
+
+function drawBars(ctx) {
+  const maxW = 2500, cw = W / NC;
+  const a = css("--bar-a"), b = css("--bar-b");
+  for (let ci = 0; ci < NC; ci++) {
+    const c = M.chapters[ci];
+    const h = Math.max(1.5, Math.sqrt(c[4] / maxW) * (BAR_H - 6));
+    ctx.fillStyle = c[0] % 2 ? b : a;
+    ctx.fillRect(ci * cw, BASEY + 3, Math.max(cw - 0.15, 0.4), h);
+  }
+  // book labels, skipping any that would collide
+  ctx.font = `11px ${css("--font-ref")}`;
+  ctx.fillStyle = css("--muted");
+  ctx.textBaseline = "top";
+  const y = BASEY + BAR_H + 3;
+  const want = ["Genesis", "Exodus", "Judges", "1 Kings", "Job", "Psalms", "Isaiah", "Ezekiel", "Hosea", "Matthew", "John", "Acts", "Romans", "Revelation"];
+  let lastEnd = -Infinity;
+  M.books.forEach((bk, bi) => {
+    if (!want.includes(bk.name)) return;
+    const x = bk.first * cw;
+    const label = bk.name;
+    const w = ctx.measureText(label).width;
+    const lx = Math.min(x, W - w);
+    if (lx < lastEnd + 8) return;
+    ctx.fillText(label, lx, y);
+    lastEnd = lx + w;
+  });
+}
+
+function drawOverlay() {
+  if (!M) return;
+  const ctx = over.getContext("2d");
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  const k = (BASEY - 4) / (W / 2);
+  const chap = hoverChap >= 0 ? hoverChap : -1;
+  const verse = hoverChap >= 0 ? -1 : focusVerse;
+  field.classList.toggle("focus", chap >= 0 || verse >= 0);
+  const cw = W / NC;
+  const markChap = ci => {
+    const c = M.chapters[ci];
+    ctx.fillStyle = css("--accent");
+    ctx.fillRect(ci * cw - 0.5, BASEY + 2, Math.max(cw + 1, 2), BAR_H - 4);
+  };
+  if (chap < 0 && verse < 0) { markChap(selChap); return; }
+  const dark = isDark();
+  ctx.globalCompositeOperation = dark ? "lighter" : "source-over";
+  let lo, hi;
+  if (verse >= 0) { lo = hi = verse; } else { const c = M.chapters[chap]; lo = c[2]; hi = c[2] + c[3] - 1; }
+  const list = [];
+  for (let v = lo; v <= hi; v++) {
+    for (let i = OUT_START[v]; i < OUT_START[v + 1]; i++) if (VOTES[i] >= minVotes) list.push(i);
+    for (let j = IN_START[v]; j < IN_START[v + 1]; j++) { const i = IN_ORDER[j]; if (VOTES[i] >= minVotes && (FROM[i] < lo || FROM[i] > hi)) list.push(i); }
+  }
+  const a = verse >= 0 ? 0.9 : Math.max(0.12, Math.min(0.85, 120 / Math.max(list.length, 1)));
+  ctx.lineWidth = verse >= 0 ? 1.4 : 1;
+  for (const i of list) {
+    const p = new Path2D();
+    arcPath(p, xOfVerse(FROM[i]), xOfVerse(TO[i]), k);
+    ctx.strokeStyle = arcColor(Math.abs(VCH[FROM[i]] - VCH[TO[i]]) / NC, a);
+    ctx.stroke(p);
+  }
+  ctx.globalCompositeOperation = "source-over";
+  markChap(chap >= 0 ? chap : VCH[verse]);
+}
+
+function chapAt(clientX) {
+  const r = hit.getBoundingClientRect();
+  const x = clientX - r.left;
+  return Math.max(0, Math.min(NC - 1, Math.floor(x / r.width * NC)));
+}
+function countChapLinks(ci) {
+  const c = M.chapters[ci]; let n = 0;
+  for (let v = c[2]; v < c[2] + c[3]; v++) {
+    for (let i = OUT_START[v]; i < OUT_START[v + 1]; i++) if (VOTES[i] >= minVotes) n++;
+    for (let j = IN_START[v]; j < IN_START[v + 1]; j++) if (VOTES[IN_ORDER[j]] >= minVotes) n++;
+  }
+  return n;
+}
+hit.addEventListener("pointermove", e => {
+  if (!M || e.pointerType === "touch") return;
+  const ci = chapAt(e.clientX);
+  if (ci !== hoverChap) { hoverChap = ci; drawOverlay(); }
+  const r = hit.getBoundingClientRect();
+  tip.hidden = false;
+  tip.textContent = chapName(ci) + " · " + nf.format(countChapLinks(ci)) + " links";
+  const x = Math.max(70, Math.min(r.width - 70, e.clientX - r.left));
+  tip.style.left = x + "px";
+  tip.style.top = (e.clientY - r.top) + "px";
+});
+hit.addEventListener("pointerleave", () => { hoverChap = -1; tip.hidden = true; drawOverlay(); });
+hit.addEventListener("click", e => {
+  if (!M) return;
+  const ci = chapAt(e.clientX);
+  hoverChap = -1; tip.hidden = true;
+  select(ci, -1, true);
+  $("reader").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+});
+
+function observeSize() {
+  let t;
+  new ResizeObserver(() => { clearTimeout(t); t = setTimeout(drawBase, 120); }).observe(field);
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { drawBase(); paintScale(); });
+  new MutationObserver(() => { drawBase(); paintScale(); }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+}
+
+/* ---------- vote threshold ---------- */
+function linksAt(t) { let n = 0; for (let i = 0; i < NREF; i++) if (VOTES[i] >= t) n++; return n; }
+function setThresholdIndex(ix) {
+  $("minv").value = ix;
+  minVotes = THRESH[ix];
+  $("minvLabel").textContent = minVotes + "+ · " + nf.format(linksAt(minVotes)) + " links";
+}
+let thrT;
+$("minv").addEventListener("input", e => {
+  setThresholdIndex(+e.target.value);
+  clearTimeout(thrT);
+  thrT = setTimeout(() => { drawBase(); renderReader(); }, 60);
+});
+$("harrison").addEventListener("click", () => {
+  setThresholdIndex(THRESH.indexOf(M.stats.threshold));
+  drawBase(); renderReader();
+  say(`At ${M.stats.threshold}+ votes there are ${nf.format(M.stats.strong)} links, close to the 63,779 in Harrison's chart.`);
+});
+
+/* ---------- reader ---------- */
+let openVerse = -1;
+function select(ci, verseIdx, pushHash) {
+  selChap = ci;
+  const c = M.chapters[ci];
+  if (openVerse !== verseIdx) expandedT = new Set();
+  openVerse = verseIdx >= 0 ? verseIdx : -1;
+  focusVerse = openVerse;
+  renderReader();
+  drawOverlay();
+  if (pushHash) setHash(openVerse >= 0 ? slug(openVerse) : slug(c[2]).replace(/-\d+$/, ""));
+  if (openVerse >= 0) {
+    const el = document.querySelector(`[data-v="${openVerse}"]`);
+    if (el && pushHash) requestAnimationFrame(() => el.scrollIntoView({ block: "center", behavior: "auto" }));
+  }
+}
+
+function linksFor(v) {
+  const out = [], inc = [];
+  for (let i = OUT_START[v]; i < OUT_START[v + 1]; i++) if (VOTES[i] >= minVotes) out.push(i);
+  for (let j = IN_START[v]; j < IN_START[v + 1]; j++) { const i = IN_ORDER[j]; if (VOTES[i] >= minVotes) inc.push(i); }
+  out.sort((a, b) => VOTES[b] - VOTES[a]);
+  inc.sort((a, b) => VOTES[b] - VOTES[a]);
+  return { out, inc };
+}
+
+function renderReader() {
+  if (!M) return;
+  const c = M.chapters[selChap];
+  $("chapTitle").textContent = chapName(selChap);
+  $("chapSub").textContent = `${c[3]} verses · ${nf.format(c[4])} words · ${nf.format(countChapLinks(selChap))} links at ${minVotes}+ votes`;
+  $("prev").disabled = selChap === 0;
+  $("next").disabled = selChap === NC - 1;
+  const ol = $("verses");
+  const parts = [];
+  for (let v = c[2]; v < c[2] + c[3]; v++) {
+    const { out, inc } = linksFor(v);
+    const n = out.length + inc.length;
+    const isOpen = v === openVerse;
+    const groups = isOpen ? tskFor(v) : null;
+    curGroups = groups || [];
+    parts.push(`<li class="verse${isOpen ? " open" : ""}" data-v="${v}">
+      <button class="vrow" type="button" aria-expanded="${isOpen}">
+        <span class="vnum">${v - c[2] + 1}</span>
+        <span class="vtext">${isOpen && groups ? anchoredVerse(TEXT[v], groups) : fmtVerse(TEXT[v])}</span>
+        <span class="vcount${n >= 20 ? " hot" : ""}">${n ? nf.format(n) : "–"}</span>
+      </button>
+      ${isOpen ? `<div class="links">${tskHTML(v, groups)}${linksHTML(v, out, inc)}</div>` : ""}
+    </li>`);
+  }
+  ol.innerHTML = parts.join("");
+}
+
+/* ---------- Treasury of Scripture Knowledge: the phrase each reference explains ---------- */
+const TSK = {};
+let curGroups = [];
+function tskBook(b) {
+  if (!TSK[b]) TSK[b] = fetch(`tsk/${b}.json`).then(r => r.json()).then(d => (TSK[b] = d)).catch(() => (TSK[b] = {}));
+  return TSK[b];
+}
+function tskFor(v) {
+  const b = M.chapters[VCH[v]][0], d = TSK[b];
+  if (!d || d instanceof Promise) {
+    tskBook(b).then(() => { if (openVerse === v) renderReader(); });
+    return null;
+  }
+  return d[v] || [];
+}
+// Underline each anchor phrase in the verse and number it to match its group below.
+function anchoredVerse(raw, groups) {
+  const chars = []; let it = false;
+  for (const ch of raw.replace(/^#\s*/, "")) {
+    if (ch === "[") { it = true; continue; }
+    if (ch === "]") { it = false; continue; }
+    chars.push({ ch, it, a: -1 });
+  }
+  const low = chars.map(c => c.ch).join("").toLowerCase();
+  const isWord = ch => ch !== undefined && /[a-z0-9]/.test(ch);
+  groups.forEach((g, k) => {
+    const p = g[0].toLowerCase().replace(/[\[\]]/g, "").trim();
+    if (!p) return;
+    for (let from = 0, pos; (pos = low.indexOf(p, from)) >= 0; from = pos + 1) {
+      if (isWord(low[pos - 1]) || isWord(low[pos + p.length])) continue;
+      let free = true;
+      for (let j = pos; j < pos + p.length; j++) if (chars[j].a >= 0) { free = false; break; }
+      if (!free) continue;
+      for (let j = pos; j < pos + p.length; j++) chars[j].a = k;
+      break;
+    }
+  });
+  let html = "";
+  for (let j = 0; j < chars.length;) {
+    const { a, it } = chars[j];
+    let s = "";
+    while (j < chars.length && chars[j].a === a && chars[j].it === it) s += chars[j++].ch;
+    let seg = it ? `<i>${esc(s)}</i>` : esc(s);
+    if (a >= 0) seg = `<mark class="anc">${seg}</mark>`;
+    html += seg;
+    if (a >= 0 && (j >= chars.length || chars[j].a !== a)) html += `<sup class="an">${a + 1}</sup>`;
+  }
+  return html;
+}
+function rangeText(target, len) {
+  const MAXV = 8, shown = Math.min(len, MAXV), c = M.chapters[VCH[target]];
+  let text = "";
+  for (let k = 0; k < shown; k++) {
+    const v = target + k;
+    text += (len > 1 ? `<sup>${v - c[2] + 1}</sup>` : "") + fmtVerse(TEXT[v]) + " ";
+  }
+  if (len > MAXV) text += `<span class="cut">+${len - MAXV} more verses</span>`;
+  return text.trim();
+}
+// Which phrase of the open verse (if any) the Treasury files this other passage under.
+function phraseFor(start, len) {
+  const end = start + len;
+  for (let k = 0; k < curGroups.length; k++)
+    for (const [s, l] of curGroups[k][1]) if (s < end && start < s + l) return k;
+  return -1;
+}
+const TSHOW = 4;
+let expandedT = new Set();
+function tskHTML(v, groups) {
+  const head = `<h3>Why they connect · Treasury of Scripture Knowledge</h3>`;
+  if (groups === null) return `<div>${head}<div class="none">Loading…</div></div>`;
+  if (!groups.length) return `<div>${head}<div class="none">The Treasury has no references for this verse.</div></div>`;
+  return `<div class="why">${head}<p class="why-note">Each group is filed under the words it explains, numbered to match the underlines above.</p>` +
+    groups.map((g, k) => {
+      const rs = g[1], open = expandedT.has(k) || rs.length <= TSHOW + 1, shown = open ? rs : rs.slice(0, TSHOW);
+      const more = !open ? `<button class="more" type="button" data-tmore="${k}">Show all ${rs.length}</button>` : "";
+      return `<div class="grp">
+        <div class="phrase"><span class="pn">${k + 1}</span><span class="pw">“${esc(g[0])}”</span><span class="pc">${rs.length} ${rs.length === 1 ? "reference" : "references"}</span></div>
+        <ul>${shown.map(([s, l]) => `<li><button class="link" type="button" data-go="${s}">
+          <span class="r"><span class="sw" style="background:${arcColor(Math.abs(VCH[v] - VCH[s]) / NC, 1)}"></span>${esc(rangeRef(s, l))}</span>
+          <span class="t">${rangeText(s, l)}</span>
+        </button></li>`).join("")}</ul>${more}
+      </div>`;
+    }).join("") + `</div>`;
+}
+
+const SHOW = 12;
+let expanded = { out: false, inc: false };
+function linkItem(i, dir) {
+  const target = dir === "out" ? TO[i] : FROM[i];
+  const len = dir === "out" ? LEN[i] : 1;
+  const d = Math.abs(VCH[FROM[i]] - VCH[TO[i]]) / NC;
+  const k = phraseFor(target, len);
+  const tag = k >= 0 ? `<span class="why-tag"><span class="pn sm">${k + 1}</span>“${esc(curGroups[k][0])}”</span>` : "";
+  return `<li><button class="link" type="button" data-go="${target}">
+    <span class="r"><span class="sw" style="background:${arcColor(d, 1)}"></span>${esc(rangeRef(target, len))}${tag}</span>
+    <span class="n">${nf.format(VOTES[i])} votes</span>
+    <span class="t">${rangeText(target, len)}</span>
+  </button></li>`;
+}
+function listHTML(ids, dir, title) {
+  if (!ids.length) return `<div><h3>${title}</h3><div class="none">None at ${minVotes}+ votes.</div></div>`;
+  const shown = expanded[dir] ? ids : ids.slice(0, SHOW);
+  const more = ids.length > SHOW && !expanded[dir] ? `<button class="more" type="button" data-more="${dir}">Show all ${nf.format(ids.length)}</button>` : "";
+  return `<div><h3>${title} · ${nf.format(ids.length)}</h3><ul>${shown.map(i => linkItem(i, dir)).join("")}</ul>${more}</div>`;
+}
+function linksHTML(v, out, inc) {
+  return `<div class="votes-intro"><h3 class="sect">Reader-voted links · OpenBible.info</h3></div>${listHTML(out, "out", "Points to")}${listHTML(inc, "inc", "Pointed to by")}`;
+}
+
+$("verses").addEventListener("click", e => {
+  const go = e.target.closest("[data-go]");
+  if (go) { const v = +go.dataset.go; expanded = { out: false, inc: false }; expandedT = new Set(); select(VCH[v], v, true); return; }
+  const more = e.target.closest("[data-more]");
+  if (more) { expanded[more.dataset.more] = true; renderReader(); return; }
+  const tmore = e.target.closest("[data-tmore]");
+  if (tmore) { expandedT.add(+tmore.dataset.tmore); renderReader(); return; }
+  const row = e.target.closest(".vrow");
+  if (row) {
+    const v = +row.parentElement.dataset.v;
+    expanded = { out: false, inc: false };
+    expandedT = new Set();
+    if (openVerse === v) { openVerse = -1; focusVerse = -1; renderReader(); drawOverlay(); setHash(slug(M.chapters[selChap][2]).replace(/-\d+$/, "")); }
+    else { openVerse = v; focusVerse = v; renderReader(); drawOverlay(); setHash(slug(v)); }
+  }
+});
+$("prev").addEventListener("click", () => { if (selChap > 0) select(selChap - 1, -1, true); });
+$("next").addEventListener("click", () => { if (selChap < NC - 1) select(selChap + 1, -1, true); });
+
+/* ---------- search + hash ---------- */
+const normBook = s => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+const ALIASES = { psalm: "Psalms", ps: "Psalms", song: "Song of Solomon", songofsongs: "Song of Solomon", canticles: "Song of Solomon", rev: "Revelation", revelations: "Revelation" };
+function findBook(q) {
+  const n = normBook(q);
+  if (!n) return -1;
+  if (ALIASES[n]) return M.books.findIndex(b => b.name === ALIASES[n]);
+  let bi = M.books.findIndex(b => normBook(b.name) === n);
+  if (bi < 0) bi = M.books.findIndex(b => normBook(b.name).startsWith(n));
+  return bi;
+}
+function parseRef(q) {
+  const m = q.trim().match(/^(.*?)[\s\-]*(\d+)(?:[\s:.\-]+(\d+))?\s*$/);
+  let bookPart, ch = 1, vs = null;
+  if (m && m[1].trim()) { bookPart = m[1]; ch = +m[2]; vs = m[3] ? +m[3] : null; }
+  else bookPart = q;
+  const bi = findBook(bookPart);
+  if (bi < 0) return null;
+  const ci = M.books[bi].first + ch - 1;
+  const c = M.chapters[ci];
+  if (!c || c[0] !== bi) return null;
+  if (vs != null && (vs < 1 || vs > c[3])) return null;
+  return { ci, v: vs != null ? c[2] + vs - 1 : -1 };
+}
+$("searchForm").addEventListener("submit", e => {
+  e.preventDefault();
+  if (!M) return;
+  const r = parseRef($("q").value);
+  if (!r) { say("Couldn't find that. Try a book and chapter like Romans 8, or a verse like Romans 8:28."); return; }
+  say("");
+  expanded = { out: false, inc: false };
+  select(r.ci, r.v, true);
+});
+function say(t) { $("msg").textContent = t; }
+
+let settingHash = false;
+function setHash(h) {
+  if (location.hash.slice(1) === h) return;
+  settingHash = true;
+  try { history.replaceState(null, "", "#" + h); } catch (_) { location.hash = h; }
+  setTimeout(() => settingHash = false, 0);
+}
+function routeFromHash() {
+  const h = decodeURIComponent(location.hash.slice(1));
+  if (!h || !M) return false;
+  const r = parseRef(h.replace(/-/g, " ").replace(/(\d+) (\d+)$/, "$1:$2"));
+  if (!r) return false;
+  select(r.ci, r.v, false);
+  return true;
+}
+window.addEventListener("hashchange", () => { if (!settingHash) routeFromHash(); });
+
+/* ---------- random ---------- */
+$("random").addEventListener("click", () => {
+  if (!M) return;
+  const floor = Math.max(minVotes, 20);
+  for (let tries = 0; tries < 200; tries++) {
+    const i = Math.floor(Math.random() * NREF);
+    if (VOTES[i] < floor) continue;
+    if (Math.abs(VCH[FROM[i]] - VCH[TO[i]]) < 40 && tries < 150) continue; // prefer long jumps
+    expanded = { out: false, inc: false };
+    select(VCH[FROM[i]], FROM[i], true);
+    say(`${vref(FROM[i])} → ${rangeRef(TO[i], LEN[i])}, ${nf.format(VOTES[i])} votes`);
+    return;
+  }
+});
+
+/* ---------- facts ---------- */
+function paintScale() {
+  const stops = [];
+  for (let s = 0; s <= 10; s++) stops.push(arcColor(s / 10, 1));
+  $("scale").style.background = `linear-gradient(90deg, ${stops.join(",")})`;
+}
+function jump(v, label) { return `<button class="jump" type="button" data-jump="${v}">${esc(label || vref(v))}</button>`; }
+function buildFacts() {
+  const S = M.stats, B = i => M.books[i].name;
+  const L = S.longest, T = S.topVoted[0];
+  const pctX = Math.round(S.crossTestament / S.strong * 100);
+  const html = `
+    <div class="fact"><h3>Longest arc</h3>
+      <p>${jump(L[0])} reaches ${jump(L[1])}. First verse to nearly the last, the same span as the longest line in Harrison's chart.</p></div>
+    <div class="fact"><h3>Most-voted link</h3>
+      <p>${jump(T[0])} → ${jump(T[1], rangeRef(T[1], T[2]))}, with ${nf.format(T[3])} votes.</p></div>
+    <div class="fact"><h3>Most pointed-to verses</h3>
+      <ol>${S.mostReferenced.slice(0, 6).map(([v, n]) => `<li>${jump(v)} <span>${n}</span></li>`).join("")}</ol></div>
+    <div class="fact"><h3>Busiest book pairs</h3>
+      <ol>${S.bookPairs.slice(0, 5).map(([a, b, n]) => `<li>${esc(B(a))} ↔ ${esc(B(b))} <span>${nf.format(n)}</span></li>`).join("")}</ol></div>
+    <div class="fact"><h3>Across the testaments</h3>
+      <p>${pctX}% of well-supported links (${S.threshold}+ votes) jump between the Old and New Testaments.</p></div>
+    <div class="about">
+      <p>Inspired by Chris Harrison and Christoph Römhild's 2007 arc chart of 63,779 cross references. Their dataset was never released, so this uses the OpenBible.info cross references (CC BY 4.0): about 344,000 links whose readers' votes say how strongly each connection holds up.</p>
+      <p>The "why they connect" phrases come from the Treasury of Scripture Knowledge (1830s), via CrossReferences.org's phrase-level edition (CC BY 4.0).</p>
+      <p>Text: King James Version, 1769 edition. Italic words were added by the translators.</p>
+    </div>`;
+  $("facts").insertAdjacentHTML("beforeend", html);
+  paintScale();
+}
+$("facts").addEventListener("click", e => {
+  const j = e.target.closest("[data-jump]");
+  if (!j) return;
+  const v = +j.dataset.jump;
+  expanded = { out: false, inc: false };
+  select(VCH[v], v, true);
+  $("reader").scrollIntoView({ block: "start" });
+});
+})();
+</script>
+</body>
+</html>

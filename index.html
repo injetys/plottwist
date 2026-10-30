@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}*{box-sizing:border-box}body{margin:0}</style>
+<title>plottwist</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Small projects made from public data.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=Figtree:wght@400;600;700&family=JetBrains+Mono:wght@400&display=swap">
+<style>
+/* Layout: one narrow column. Name, one line about the site, then the list of projects. Nothing else. */
+:root {
+  --bg: #f3f4f6;
+  --ink: #16181d;
+  --muted: #5b6070;
+  --line: #d8dbe2;
+  --accent: #2443c4;
+  --font-display: "IM Fell English", "Iowan Old Style", Georgia, serif;
+  --font-ui: "Figtree", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) { --bg: #0b0c0f; --ink: #e7e8ec; --muted: #8e94a2; --line: #262a33; --accent: #93a9ff; color-scheme: dark; }
+}
+:root[data-theme="dark"] { --bg: #0b0c0f; --ink: #e7e8ec; --muted: #8e94a2; --line: #262a33; --accent: #93a9ff; color-scheme: dark; }
+body {
+  background: var(--bg); color: var(--ink); font: 16px/1.5 var(--font-ui);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: clamp(32px, 8vw, 80px) 48px;
+}
+main { max-width: 620px; margin: 0 auto; display: grid; gap: 36px; }
+h1 { font-family: var(--font-display); font-weight: 400; font-size: clamp(40px, 8vw, 60px); line-height: 1; margin: 0; letter-spacing: -0.01em; }
+h1 em { font-style: italic; }
+.intro { color: var(--muted); margin: 10px 0 0; }
+ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+li { border-bottom: 1px solid var(--line); }
+.p { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 16px; align-items: center; padding: 16px 0; color: inherit; text-decoration: none; }
+.p:hover .name { color: var(--accent); }
+.p:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.p canvas { width: 52px; height: 30px; display: block; }
+.name { font-weight: 700; }
+.hook { color: var(--muted); }
+.soon { padding: 16px 0 16px 68px; color: var(--muted); font-family: var(--font-mono); font-size: 13px; }
+footer { font-size: 13px; color: var(--muted); }
+</style>
+
+</head>
+<body>
+<main>
+  <header>
+    <h1>plot<em>twist</em></h1>
+    <p class="intro">Small projects made from public data.</p>
+  </header>
+
+  <ul>
+    <li>
+      <a class="p" href="cross-references/index.html">
+        <canvas id="thumb" width="104" height="60" aria-hidden="true"></canvas>
+        <span><span class="name">Every Cross Reference.</span> <span class="hook">344,000 links between Bible verses, drawn as arcs you can follow.</span></span>
+      </a>
+    </li>
+    <li class="soon">More soon.</li>
+  </ul>
+
+  <footer>Data from public sources, credited on each project.</footer>
+</main>
+
+<script>
+// A tiny arc doodle for the project thumbnail, drawn fresh on each visit.
+(() => {
+  const c = document.getElementById("thumb"), ctx = c.getContext("2d");
+  const dark = () => getComputedStyle(document.documentElement).colorScheme.includes("dark");
+  function draw() {
+    ctx.clearRect(0, 0, 104, 60);
+    ctx.globalCompositeOperation = dark() ? "lighter" : "source-over";
+    let seed = 7;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 140; i++) {
+      const a = rnd() * 104, b = rnd() * 104, rx = Math.abs(b - a) / 2;
+      if (rx < 1) continue;
+      const d = rx / 52;
+      ctx.strokeStyle = `hsla(${Math.round(Math.pow(d, .55) * 285)}, 85%, ${dark() ? 60 : 42}%, .35)`;
+      ctx.beginPath();
+      ctx.ellipse((a + b) / 2, 56, rx, rx * 1.0, 0, 0, Math.PI, true);
+      ctx.stroke();
+    }
+    ctx.globalCompositeOperation = "source-over";
+  }
+  draw();
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", draw);
+  new MutationObserver(draw).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+})();
+</script>
+
+</body>
+</html>
