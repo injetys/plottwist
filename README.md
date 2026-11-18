@@ -10,6 +10,9 @@ cross-references/meta.json     books, chapters, precomputed stats
 cross-references/refs.txt      344,202 links, base64 of four packed arrays:
 cross-references/tsk/N.json     Treasury of Scripture Knowledge phrase groups, one file per book (0 = Genesis)
                                from (uint16) · to (uint16) · votes (int16) · range length (uint8)
+nearest-city/index.html        The Nearest Big City map
+nearest-city/cities.json       9,062 cities of 50,000+, rows of [name, country code, lat, lon, population], largest first
+nearest-city/countries-50m.json  Natural Earth land and borders (TopoJSON, from world-atlas)
 ```
 
 ## Put it online
@@ -25,3 +28,4 @@ Make a new folder (e.g. `/la-parking/`) with its own index.html and data, then a
 ## Credits
 "Why they connect" phrases: Treasury of Scripture Knowledge via CrossReferences.org (CC BY 4.0).
 Cross references: OpenBible.info (CC BY 4.0), inspired by Chris Harrison and Christoph Römhild's 2007 visualization. Keep the credit line on the page.
+City populations: GeoNames (CC BY 4.0), via the all-the-cities package. Map: Natural Earth (public domain), via world-atlas.

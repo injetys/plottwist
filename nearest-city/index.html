@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Slide to any population and see how far you are from the nearest city that big.">
+<title>Nearest Big City</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a quiet, exact atlas tool; one question, one answer.
+   IDEA: a printed atlas plate with a ruler laid between two points.
+   PICTURE: the world map itself, a great-circle line from you to the answer.
+   COLOUR and TYPE: deep sea ground, sky-blue cities, signal pink for the answer; Hanken Grotesk light, large.
+   LAYOUT: answer + controls in a side column, map fills the rest; stacks on narrow screens. */
+:root{color-scheme:dark;--bg:#0a2540;--sea:#0e2e4f;--land:#17406a;--edge:#2b5c8c;--ink:#f4f8fc;--mute:#9fb8d1;--sky:#8fd3ff;--pink:#ff5c8a;--line:rgba(143,211,255,.22)}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+.wrap{display:grid;grid-template-columns:minmax(0,360px) minmax(0,1fr);min-height:100vh}
+aside{padding:28px 24px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:22px}
+h1{font-weight:300;font-size:clamp(30px,3.4vw,42px);line-height:1.05;margin:0;text-wrap:balance}
+.home{display:inline-block;color:var(--sky);font-size:14px;font-weight:600;text-decoration:none;margin-bottom:10px}.home:hover{text-decoration:underline}
+.sub{color:var(--mute);margin:6px 0 0;font-size:15px}
+.answer{border-top:1px solid var(--line);padding-top:18px}
+.answer .k{color:var(--mute);font-size:14px}
+.answer .city{font-size:clamp(28px,3vw,38px);font-weight:800;line-height:1.1;color:var(--pink);margin:4px 0 2px;overflow-wrap:anywhere}
+.answer .meta{font-size:15px;color:var(--mute)}
+.answer .dist{font-size:22px;font-weight:600;white-space:nowrap}
+label.l{display:block;font-size:14px;color:var(--mute);margin-bottom:6px}
+.pop{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.pop b{font-size:22px;font-weight:600;white-space:nowrap}
+input[type=range]{width:100%;height:44px;accent-color:var(--pink);background:none}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+button,.chip{font:inherit;font-size:14px;color:var(--ink);background:transparent;border:1px solid var(--edge);border-radius:999px;padding:0 11px;min-height:36px;cursor:pointer}
+button:hover{border-color:var(--sky)}button[aria-pressed=true]{background:var(--sky);color:var(--bg);border-color:var(--sky);font-weight:600}
+button:focus-visible,input:focus-visible{outline:2px solid var(--pink);outline-offset:2px}
+.search{position:relative}
+.search input{width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--sea);border:1px solid var(--edge);border-radius:10px;padding:10px 12px;min-height:44px}
+.search ul{position:absolute;z-index:5;left:0;right:0;top:100%;margin:4px 0 0;padding:4px;list-style:none;background:#0d3157;border:1px solid var(--edge);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+.search li{padding:8px 10px;border-radius:6px;cursor:pointer;display:flex;justify-content:space-between;gap:10px}
+.search li:hover,.search li.on{background:var(--land)}.search li small{color:var(--mute);white-space:nowrap}
+.hint{font-size:13px;color:var(--mute);margin:6px 0 0}
+ol{margin:0;padding:0;list-style:none;counter-reset:n}
+ol li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:15px}
+ol li span:last-child{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+ol li small{grid-column:1/-1;color:var(--mute);font-size:13px}
+ol li:first-child{color:var(--pink)}
+.fig{position:sticky;top:0;height:100vh;min-height:340px;background:var(--bg)}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair;touch-action:none}
+.tools{position:absolute;right:12px;bottom:12px;display:flex;gap:6px}
+.tools button{background:rgba(10,37,64,.85);backdrop-filter:blur(4px)}
+.msg{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute)}
+.foot{font-size:13px;color:var(--mute);margin-top:auto}
+.foot a{color:var(--sky)}
+@media(max-width:820px){.wrap{display:flex;flex-direction:column;gap:18px;padding-bottom:22px}aside{display:contents}aside>*{margin-inline:16px}.head{order:-2;margin-top:22px}.fig{position:relative;height:62vh;order:-1;flex:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<aside>
+  <div class="head">
+    <a class="home" href="../index.html">plottwist</a>
+    <h1>How far is the nearest big city?</h1>
+    <p class="sub">Pick where you are, slide to a population, and the map draws the shortest route to the closest city that big.</p>
+  </div>
+  <div class="answer" id="answer" aria-live="polite"><div class="k">Loading cities…</div></div>
+  <div>
+    <div class="pop"><label class="l" for="pop">Minimum population</label><b id="popv">1,000,000</b></div>
+    <input type="range" id="pop" min="0" max="1000" step="1" value="500" aria-describedby="popv">
+    <div class="chips" id="presets"></div>
+  </div>
+  <div>
+    <label class="l" for="q">You are in</label>
+    <div class="search"><input id="q" autocomplete="off" placeholder="Search a city…"><ul id="sugg" hidden></ul></div>
+    <p class="hint">Or click anywhere on the map. Drag to pan, scroll or pinch to zoom.</p>
+  </div>
+  <div>
+    <div class="pop"><span class="l">Next closest</span><span class="chips" id="units"><button data-u="km">km</button><button data-u="mi">mi</button></span></div>
+    <ol id="list"></ol>
+  </div>
+  <p class="foot">Populations are city-proper counts from <a href="https://www.geonames.org/">GeoNames</a> (CC BY 4.0, cities of 50,000+), not metro areas, so some sprawling regions read smaller than you might expect. Borders: <a href="https://www.naturalearthdata.com/">Natural Earth</a>. Distances are great-circle, as the crow flies.</p>
+</aside>
+<div class="fig" id="fig">
+  <canvas id="cv" aria-label="World map showing your location and the nearest qualifying city"></canvas>
+  <div class="tools"><button id="frame">Zoom to route</button><button id="world">World</button></div>
+  <div class="msg" id="msg">Loading map…</div>
+</div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/3.0.2/topojson.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const MIN=5e4,MAX=2e7;
+const store={get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+let regionName=c=>c;
+try{const dn=new Intl.DisplayNames(['en'],{type:'region'});regionName=c=>{try{return dn.of(c)||c}catch(e){return c}}}catch(e){}
+const fmt=n=>Math.round(n).toLocaleString('en-US');
+const nice=p=>{const m=10**(Math.floor(Math.log10(p))-1);return Math.round(p/m)*m};
+const toPop=v=>nice(MIN*(MAX/MIN)**(v/1000));
+const toV=p=>Math.round(1000*Math.log(p/MIN)/Math.log(MAX/MIN));
+const R=6371.0088,rad=Math.PI/180;
+function hav(la1,lo1,la2,lo2){const a=Math.sin((la2-la1)*rad/2)**2+Math.cos(la1*rad)*Math.cos(la2*rad)*Math.sin((lo2-lo1)*rad/2)**2;return 2*R*Math.asin(Math.min(1,Math.sqrt(a)))}
+
+let cities=[],world=null,borders=null,thr=Math.min(MAX,Math.max(MIN,store.get('thr')||1e6)),unit=store.get('unit')||'km',you=store.get('you'),near=[];
+const cv=$('cv'),ctx=cv.getContext('2d'),fig=$('fig');
+const proj=d3.geoNaturalEarth1(),path=d3.geoPath(proj,ctx),grat=d3.geoGraticule10();
+let T=d3.zoomIdentity,W=0,H=0;
+const zoom=d3.zoom().scaleExtent([1,60]).clickDistance(5).on('zoom',e=>{T=e.transform;req()});
+const sel=d3.select(cv).call(zoom).on('dblclick.zoom',null);
+
+const presets=[1e5,5e5,1e6,5e6,1e7];
+$('presets').innerHTML=presets.map(p=>`<button data-p="${p}">${p>=1e6?p/1e6+'M':p/1e3+'k'}</button>`).join('');
+$('presets').onclick=e=>{const p=e.target.dataset.p;if(!p)return;thr=+p;$('pop').value=toV(thr);update();frame()};
+$('pop').oninput=()=>{thr=toPop(+$('pop').value);update()};
+$('pop').onchange=()=>frame();
+$('units').onclick=e=>{const u=e.target.dataset.u;if(!u)return;unit=u;store.set('unit',u);update()};
+$('frame').onclick=()=>frame();
+$('world').onclick=()=>sel.transition().duration(700).call(zoom.transform,d3.zoomIdentity);
+
+const dist=km=>unit==='mi'?fmt(km*0.621371)+' mi':fmt(km)+' km';
+
+function update(){
+  $('popv').textContent=fmt(thr);
+  store.set('thr',thr);
+  for(const b of $('presets').children)b.setAttribute('aria-pressed',+b.dataset.p===thr);
+  for(const b of $('units').children)b.setAttribute('aria-pressed',b.dataset.u===unit);
+  if(!cities.length||!you)return req();
+  near=[];
+  for(const c of cities){if(c[4]<thr)break;near.push([hav(you.lat,you.lon,c[2],c[3]),c])}
+  near.sort((a,b)=>a[0]-b[0]);
+  const a=$('answer');
+  if(!near.length){a.innerHTML=`<div class="k">No city reaches ${fmt(thr)} in this dataset. The largest is Shanghai, at about 22 million.</div>`;$('list').innerHTML='';return req()}
+  const [d,c]=near[0];
+  a.innerHTML=`<div class="k">Nearest city of ${fmt(thr)}+ from ${esc(you.name)}</div>
+    <div class="city">${esc(c[0])}</div>
+    <div class="meta">${esc(regionName(c[1]))} · pop. ${fmt(c[4])}</div>
+    <div class="dist">${d<1?'You are in it':dist(d)+' away'}</div>`;
+  $('list').innerHTML=near.slice(0,6).map(([d,c])=>`<li><span>${esc(c[0])}</span><span>${dist(d)}</span><small>${esc(regionName(c[1]))} · ${fmt(c[4])}</small></li>`).join('');
+  req();
+}
+const esc=s=>String(s).replace(/[&<>"]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[m]));
+
+function setYou(lat,lon,name){you={lat,lon,name};store.set('you',you);$('q').value=name;update();frame()}
+
+sel.on('click',e=>{
+  const p=T.invert(d3.pointer(e,cv)),ll=proj.invert(p);
+  if(!ll||!isFinite(ll[0]))return;
+  const back=proj(ll);if(!back||Math.hypot(back[0]-p[0],back[1]-p[1])>1)return;
+  let best=null,bd=1e9;for(const c of cities){const d=hav(ll[1],ll[0],c[2],c[3]);if(d<bd){bd=d;best=c}}
+  const name=best&&bd<15?best[0]:`${Math.abs(ll[1]).toFixed(2)}°${ll[1]>=0?'N':'S'}, ${Math.abs(ll[0]).toFixed(2)}°${ll[0]>=0?'E':'W'}`;
+  setYou(+ll[1].toFixed(4),+ll[0].toFixed(4),name);
+});
+
+// search
+let hits=[],hi=0;
+$('q').oninput=()=>{
+  const s=$('q').value.trim().toLowerCase();
+  if(s.length<2){$('sugg').hidden=true;return}
+  const n=s.normalize('NFD').replace(/[̀-ͯ]/g,'');
+  hits=cities.filter(c=>c[5].startsWith(n)).slice(0,7);
+  if(hits.length<7)hits=hits.concat(cities.filter(c=>!c[5].startsWith(n)&&c[5].includes(n)).slice(0,7-hits.length));
+  hi=0;renderSugg();
+};
+function renderSugg(){
+  const u=$('sugg');u.hidden=!hits.length;
+  u.innerHTML=hits.map((c,i)=>`<li data-i="${i}" class="${i===hi?'on':''}">${esc(c[0])}<small>${esc(regionName(c[1]))} · ${fmt(c[4])}</small></li>`).join('');
+}
+$('sugg').onmousedown=e=>{const li=e.target.closest('li');if(!li)return;e.preventDefault();pick(hits[+li.dataset.i])};
+$('q').onkeydown=e=>{
+  if($('sugg').hidden)return;
+  if(e.key==='ArrowDown'){hi=(hi+1)%hits.length;renderSugg();e.preventDefault()}
+  else if(e.key==='ArrowUp'){hi=(hi-1+hits.length)%hits.length;renderSugg();e.preventDefault()}
+  else if(e.key==='Enter'&&hits[hi]){pick(hits[hi]);e.preventDefault()}
+  else if(e.key==='Escape')$('sugg').hidden=true;
+};
+$("q").onfocus=()=>$("q").select();$("q").onblur=()=>setTimeout(()=>$('sugg').hidden=true,120);
+function pick(c){$('sugg').hidden=true;setYou(c[2],c[3],c[0])}
+
+// drawing
+let raf=0;const req=()=>{if(!raf)raf=requestAnimationFrame(draw)};
+function resize(){
+  W=fig.clientWidth;H=fig.clientHeight;const r=devicePixelRatio||1;
+  cv.width=W*r;cv.height=H*r;ctx.setTransform(r,0,0,r,0,0);
+  proj.fitExtent([[10,10],[W-10,H-10]],{type:'Sphere'});
+  zoom.extent([[0,0],[W,H]]).translateExtent([[-W*.25,-H*.25],[W*1.25,H*1.25]]);
+  req();
+}
+function draw(){
+  raf=0;const r=devicePixelRatio||1;
+  ctx.setTransform(r,0,0,r,0,0);ctx.clearRect(0,0,W,H);
+  if(!world)return;
+  const k=T.k;
+  ctx.save();ctx.translate(T.x,T.y);ctx.scale(k,k);
+  ctx.beginPath();path({type:'Sphere'});ctx.fillStyle='#0e2e4f';ctx.fill();
+  ctx.beginPath();path(grat);ctx.strokeStyle='rgba(143,211,255,.08)';ctx.lineWidth=.6/k;ctx.stroke();
+  ctx.beginPath();path(world);ctx.fillStyle='#17406a';ctx.fill();
+  ctx.beginPath();path(borders);ctx.strokeStyle='#2b5c8c';ctx.lineWidth=.6/k;ctx.stroke();
+  // cities
+  const s=Math.max(.6,Math.sqrt(k)*.7)/k,pts=[];
+  for(const c of cities){
+    if(c[4]<thr)break;
+    const p=proj([c[3],c[2]]);if(p)pts.push([p[0],p[1],(.8+Math.sqrt(c[4]/1e6)*1.3)*s]);
+  }
+  // city lights: a faint warm halo under a bright yellow core
+  ctx.globalCompositeOperation='lighter';
+  ctx.fillStyle='rgba(255,196,64,.16)';
+  for(const [x,y,r] of pts){ctx.beginPath();ctx.arc(x,y,r*2.4,0,7);ctx.fill()}
+  ctx.fillStyle='rgba(255,210,90,.22)';
+  for(const [x,y,r] of pts){ctx.beginPath();ctx.arc(x,y,r*1.5,0,7);ctx.fill()}
+  ctx.globalCompositeOperation='source-over';
+  ctx.fillStyle='#ffe27a';
+  for(const [x,y,r] of pts){ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill()}
+  let pn=null,py=null;
+  if(you&&near.length){
+    const c=near[0][1];
+    ctx.beginPath();path({type:'LineString',coordinates:[[you.lon,you.lat],[c[3],c[2]]]});
+    ctx.strokeStyle='#ff5c8a';ctx.lineWidth=2.2/k;ctx.setLineDash([6/k,4/k]);ctx.stroke();ctx.setLineDash([]);
+    pn=proj([c[3],c[2]]);
+  }
+  ctx.restore();
+  if(you)py=proj([you.lon,you.lat]);
+  const inIt=near.length&&near[0][0]<1;
+  if(pn&&!inIt){const [x,y]=T.apply(pn);ring(x,y,'#ff5c8a');label(near[0][1][0],x,y,'#ff5c8a')}
+  if(py){const [x,y]=T.apply(py);
+    ctx.beginPath();ctx.arc(x,y,7,0,7);ctx.fillStyle='#fff';ctx.fill();ctx.lineWidth=3;ctx.strokeStyle='#0a2540';ctx.stroke();
+    label(inIt?'You · '+near[0][1][0]:'You',x,y,'#fff');}
+}
+function ring(x,y,c){ctx.beginPath();ctx.arc(x,y,9,0,7);ctx.strokeStyle=c;ctx.lineWidth=2.5;ctx.stroke();ctx.beginPath();ctx.arc(x,y,3.5,0,7);ctx.fillStyle=c;ctx.fill()}
+function label(t,x,y,c){
+  ctx.font='600 14px "Hanken Grotesk",system-ui,sans-serif';
+  const w=ctx.measureText(t).width;let lx=x+13,ly=y+5;
+  if(lx+w>W-6)lx=x-13-w;
+  ctx.lineWidth=4;ctx.strokeStyle='#0a2540';ctx.lineJoin='round';ctx.strokeText(t,lx,ly);
+  ctx.fillStyle=c;ctx.fillText(t,lx,ly);
+}
+function frame(){
+  if(!you||!near.length||!W)return;
+  const c=near[0][1],a=proj([you.lon,you.lat]),b=proj([c[3],c[2]]);if(!a||!b)return;
+  const dx=Math.abs(a[0]-b[0]),dy=Math.abs(a[1]-b[1]);
+  const inIt=near[0][0]<1;
+  const k=inIt?10:Math.max(1,Math.min(60,.55/Math.max(dx/W,dy/H,.0005)));
+  const cx=(a[0]+b[0])/2,cy=(a[1]+b[1])/2;
+  sel.transition().duration(800).call(zoom.transform,d3.zoomIdentity.translate(W/2,H/2).scale(k).translate(-cx,-cy));
+}
+new ResizeObserver(resize).observe(fig);
+
+// load
+Promise.all([fetch('cities.json').then(r=>r.json()),fetch('countries-50m.json').then(r=>r.json())]).then(([cs,topo])=>{
+  cities=cs.map(c=>(c.push(c[0].toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'')),c));
+  world=topojson.feature(topo,topo.objects.land);
+  borders=topojson.mesh(topo,topo.objects.countries,(a,b)=>a!==b);
+  $('msg').remove();
+  $('pop').value=toV(thr);
+  if(!you){
+    let tz='';try{tz=Intl.DateTimeFormat().resolvedOptions().timeZone||''}catch(e){}
+    const guess=tz.split('/').pop().replace(/_/g,' ').toLowerCase();
+    const c=cities.find(c=>c[5]===guess)||cities.find(c=>c[0]==='New York City');
+    you={lat:c[2],lon:c[3],name:c[0]};
+  }
+  $('q').value=you.name;
+  resize();update();setTimeout(frame,60);
+}).catch(()=>{$('msg').textContent='The map data could not load. Try reloading the page.'});
+update();
+}
+</script>
+</body>
+</html>

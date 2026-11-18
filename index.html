@@ -63,6 +63,12 @@ footer { font-size: 13px; color: var(--muted); }
         <span><span class="name">Every Cross Reference.</span> <span class="hook">344,000 links between Bible verses, drawn as arcs you can follow.</span></span>
       </a>
     </li>
+    <li>
+      <a class="p" href="nearest-city/index.html">
+        <canvas id="thumb-city" width="104" height="60" aria-hidden="true"></canvas>
+        <span><span class="name">The Nearest Big City.</span> <span class="hook">Slide to any population and see how far you are from the closest city that big.</span></span>
+      </a>
+    </li>
     <li class="soon">More soon.</li>
   </ul>
 
@@ -93,6 +99,26 @@ footer { font-size: 13px; color: var(--muted); }
   draw();
   matchMedia("(prefers-color-scheme: dark)").addEventListener("change", draw);
   new MutationObserver(draw).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+})();
+
+// City lights at night for the nearest-city thumbnail, with a dashed route between two of them.
+(() => {
+  const c = document.getElementById("thumb-city"), ctx = c.getContext("2d");
+  ctx.fillStyle = "#0a2540";
+  ctx.beginPath(); ctx.roundRect(0, 0, 104, 60, 6); ctx.fill();
+  let seed = 11;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const pts = [];
+  for (let i = 0; i < 46; i++) pts.push([6 + rnd() * 92, 6 + rnd() * 48, 0.7 + Math.pow(rnd(), 3) * 2.4]);
+  ctx.globalCompositeOperation = "lighter";
+  for (const [x, y, r] of pts) { ctx.fillStyle = "rgba(255,196,64,.2)"; ctx.beginPath(); ctx.arc(x, y, r * 2.4, 0, 7); ctx.fill(); }
+  ctx.globalCompositeOperation = "source-over";
+  ctx.fillStyle = "#ffe27a";
+  for (const [x, y, r] of pts) { ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); }
+  ctx.strokeStyle = "#ff5c8a"; ctx.lineWidth = 1.5; ctx.setLineDash([3, 2]);
+  ctx.beginPath(); ctx.moveTo(24, 40); ctx.lineTo(78, 16); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(24, 40, 3, 0, 7); ctx.fill();
+  ctx.strokeStyle = "#ff5c8a"; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(78, 16, 4, 0, 7); ctx.stroke();
 })();
 </script>
 
