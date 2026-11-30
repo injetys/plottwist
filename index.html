@@ -41,7 +41,8 @@ li { border-bottom: 1px solid var(--line); }
 .p { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 16px; align-items: center; padding: 16px 0; color: inherit; text-decoration: none; }
 .p:hover .name { color: var(--accent); }
 .p:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
-.p canvas { width: 52px; height: 30px; display: block; }
+.p canvas, .p svg.th { width: 52px; height: 30px; display: block; }
+.th circle { fill: #0f3b2c; opacity: .45; } .th circle.hot { fill: #7d1f2c; opacity: 1; }
 .name { font-weight: 700; }
 .hook { color: var(--muted); }
 .soon { padding: 16px 0 16px 68px; color: var(--muted); font-family: var(--font-mono); font-size: 13px; }
@@ -67,6 +68,12 @@ footer { font-size: 13px; color: var(--muted); }
       <a class="p" href="nearest-city/">
         <canvas id="thumb-city" width="104" height="60" aria-hidden="true"></canvas>
         <span><span class="name">The Nearest Big City.</span> <span class="hook">Slide to any population and see how far you are from the closest city that big.</span></span>
+      </a>
+    </li>
+    <li>
+      <a class="p" href="long-game/">
+        <svg class="th" viewBox="0 0 52 30" aria-hidden="true"><circle cx="24" cy="6" r="2.2"/><circle cx="44" cy="6" r="2.2"/><circle cx="18" cy="6" r="2.2"/><circle cx="26" cy="6" r="2.2"/><circle cx="34" cy="6" r="2.2"/><circle cx="15" cy="6" r="2.2"/><circle cx="16" cy="6" r="2.2"/><circle cx="40" cy="15" r="2.2"/><circle cx="31" cy="15" r="2.2"/><circle cx="17" cy="15" r="2.2"/><circle cx="25" cy="15" r="2.2"/><circle cx="32" cy="15" r="2.2"/><circle cx="15" cy="15" r="2.2"/><circle cx="43" cy="15" r="2.2"/><circle cx="16" cy="24" r="2.2" class="hot"/><circle cx="22" cy="24" r="2.2" class="hot"/><circle cx="27" cy="24" r="2.2" class="hot"/><circle cx="33" cy="24" r="2.2" class="hot"/><circle cx="40" cy="24" r="2.2" class="hot"/></svg>
+        <span><span class="name">The Long Game.</span> <span class="hook">Is Gukesh vs Sindarov dragging? Every title match since 1886, in moves, hours and days.</span></span>
       </a>
     </li>
     <li class="soon">More soon.</li>

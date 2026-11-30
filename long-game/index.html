@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Long Game · plottwist</title>
+<meta name="description" content="Is Gukesh vs Sindarov dragging on? Every World Chess Championship match since 1886, measured in moves, hours and days.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<style>
+/* Identity: the members' enclosure. Augusta green, ivory, claret for 2026, gold hairlines.
+   Garamond throughout; numbers set like a hand-operated scoreboard. No pills, no mono, no shadows. */
+:root {
+  --bg: #f5f0e3; --paper: #fbf8ef; --ink: #1c2a22; --muted: #5d6a60; --faint: #9aa196;
+  --line: #ddd3bd; --gold: #a8894a; --green: #0f3b2c; --green-2: #174d3a; --ivory: #f6f1e2;
+  --dot: #4f6457; --hot: #7d1f2c; --hot-soft: rgba(125,31,44,.07);
+  --display: "Cormorant Garamond", "Garamond", Georgia, serif; --text: "EB Garamond", "Garamond", Georgia, serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0d2219; --paper: #10291f; --ink: #efe8d6; --muted: #b3ad9a; --faint: #6f7a6e;
+    --line: #2a4236; --gold: #c4a465; --green: #081a12; --green-2: #12372a; --ivory: #efe8d6;
+    --dot: #a9b3a3; --hot: #e0828c; --hot-soft: rgba(224,130,140,.09); color-scheme: dark; }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 18px/1.6 var(--text); font-variant-numeric: oldstyle-nums proportional-nums;
+  padding: env(safe-area-inset-top) max(18px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(18px, env(safe-area-inset-left)); }
+main { max-width: 820px; margin: 0 auto; padding: clamp(24px, 5vw, 56px) 0 40px; counter-reset: sec; }
+a { color: inherit; text-decoration-color: var(--gold); text-underline-offset: 3px; text-decoration-thickness: 1px; }
+.sc { font-variant: small-caps; letter-spacing: .12em; text-transform: lowercase; }
+.back { font-size: 15px; color: var(--muted); text-decoration: none; font-variant: small-caps; letter-spacing: .12em; }
+.mast { text-align: center; margin-top: 26px; }
+.rule { display: flex; align-items: center; gap: 14px; color: var(--gold); margin: 0 auto; max-width: 520px; }
+.rule::before, .rule::after { content: ""; flex: 1; border-top: 1px solid var(--gold); border-bottom: 1px solid var(--gold); height: 3px; }
+.rule svg { width: 22px; height: 22px; flex: none; }
+.kicker { font-size: 15px; color: var(--muted); font-variant: small-caps; letter-spacing: .2em; margin: 16px 0 0; text-transform: lowercase; }
+h1 { font: 400 clamp(54px, 11vw, 104px)/.95 var(--display); margin: 6px 0 4px; letter-spacing: .005em; }
+h1 em { font-style: italic; font-weight: 400; }
+.dek { font-size: clamp(18px, 2.4vw, 21px); color: var(--muted); max-width: 34em; margin: 14px auto 24px; font-style: italic; }
+.verdict { text-align: center; margin: 34px auto 0; padding: 22px 8px 4px; max-width: 640px; }
+.verdict b { font: 500 clamp(28px, 4.6vw, 38px)/1.15 var(--display); display: block; margin-bottom: 10px; }
+.verdict p { margin: 0 auto; color: var(--muted); max-width: 34em; }
+/* Hand-operated scoreboard */
+.board { margin: 30px 0 0; background: var(--green); border-radius: 2px; padding: 18px 16px 14px; color: var(--ivory);
+  box-shadow: inset 0 0 0 1px var(--green-2), inset 0 0 0 5px var(--green), inset 0 0 0 6px var(--gold); }
+.board-title { text-align: center; font-variant: small-caps; letter-spacing: .28em; font-size: 14px; text-transform: lowercase; color: var(--ivory); opacity: .85; margin-bottom: 12px; }
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.tile { text-align: center; padding: 4px 6px; }
+.tile .k { font-variant: small-caps; letter-spacing: .14em; font-size: 14px; text-transform: lowercase; opacity: .85; }
+.plaques { display: flex; justify-content: center; gap: 8px; margin: 8px 0 8px; align-items: flex-end; }
+.plaque { background: var(--ivory); color: #14251c; font: 600 clamp(30px, 6vw, 44px)/1 var(--text); font-variant-numeric: lining-nums tabular-nums;
+  padding: 8px 12px 6px; min-width: 2.2ch; border-radius: 1px; box-shadow: inset 0 -2px 0 rgba(0,0,0,.12); }
+.plaque.hot { color: var(--hot); } @media (prefers-color-scheme: dark) { .plaque.hot { color: #7d1f2c; } }
+.plaque small { display: block; font: 500 11px/1 var(--text); letter-spacing: .14em; font-variant: small-caps; text-transform: lowercase; color: #5d6a60; margin-top: 5px; }
+.tile .c { font-size: 15px; opacity: .8; font-style: italic; line-height: 1.4; }
+@media (max-width: 600px) { .tiles { grid-template-columns: 1fr; gap: 18px; } }
+.live { text-align: center; font-size: 15px; color: var(--muted); margin-top: 12px; font-style: italic; }
+.live .pip { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--faint); margin-right: 8px; vertical-align: 2px; }
+.live.on .pip { background: var(--hot); }
+section { margin-top: 72px; counter-increment: sec; }
+h2 { font: 400 clamp(32px, 5vw, 44px)/1.08 var(--display); margin: 0 0 8px; text-align: center; }
+h2::before { content: counter(sec, upper-roman); display: block; font: 500 16px/1 var(--display); letter-spacing: .3em; color: var(--gold); margin-bottom: 12px; }
+.lede { color: var(--muted); margin: 0 auto 22px; max-width: 34em; text-align: center; }
+.controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 22px; margin: 0 0 14px; }
+.controls button { font: 500 16px var(--text); font-variant: small-caps; letter-spacing: .12em; text-transform: lowercase; color: var(--muted); background: none; border: 0; border-bottom: 1px solid transparent; padding: 4px 0; cursor: pointer; }
+.controls button:hover { color: var(--ink); }
+.controls button[aria-pressed="true"] { color: var(--ink); border-bottom-color: var(--gold); }
+.chart { background: var(--paper); border: 1px solid var(--gold); outline: 1px solid var(--gold); outline-offset: 3px; padding: 14px 12px 8px; position: relative; margin: 4px; }
+svg { display: block; width: 100%; height: auto; overflow: visible; }
+svg text { fill: var(--muted); font: 13px var(--text); font-variant-numeric: lining-nums tabular-nums; }
+svg .lbl { fill: var(--ink); font: 14px var(--text); }
+svg .lbl.hot, svg text.hot { fill: var(--hot); font-weight: 600; }
+.grid line { stroke: var(--line); }
+.row-bg { fill: transparent; } .row-bg.hot { fill: var(--hot-soft); }
+.gdot { fill: var(--dot); fill-opacity: .5; stroke: var(--paper); stroke-width: 1; }
+.gdot.hot { fill: var(--hot); fill-opacity: .95; }
+.avg { stroke: var(--ink); stroke-width: 2; stroke-linecap: butt; }
+.avg.hot { stroke: var(--hot); }
+.note { font-size: 16px; color: var(--muted); margin: 14px 4px 0; font-style: italic; text-align: center; }
+.legend { display: flex; justify-content: center; gap: 20px; flex-wrap: wrap; font-size: 15px; color: var(--muted); margin: 0 2px 12px; font-style: italic; }
+.legend i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 7px; vertical-align: 1px; background: var(--dot); }
+.legend i.hot { background: var(--hot); } .legend i.bar { border-radius: 0; width: 2px; height: 13px; background: var(--ink); vertical-align: -1px; }
+.legend i.line { width: 18px; height: 2px; border-radius: 0; vertical-align: 4px; }
+#tip { position: fixed; pointer-events: none; z-index: 10; background: var(--green); color: var(--ivory); font: 15px/1.4 var(--text); padding: 8px 11px; max-width: 250px; opacity: 0; transition: opacity .1s; border: 1px solid var(--gold); }
+#tip b { font-weight: 600; font-variant: small-caps; letter-spacing: .06em; }
+details { margin-top: 12px; text-align: center; }
+summary { cursor: pointer; color: var(--muted); font-size: 15px; font-variant: small-caps; letter-spacing: .12em; text-transform: lowercase; }
+table { border-collapse: collapse; width: 100%; font: 15px var(--text); font-variant-numeric: lining-nums tabular-nums; margin-top: 10px; text-align: right; }
+th { font-weight: 500; font-variant: small-caps; letter-spacing: .08em; text-transform: lowercase; color: var(--muted); border-bottom: 1px solid var(--gold); }
+th, td { padding: 5px 8px; border-bottom: 1px solid var(--line); } th:first-child, td:first-child { text-align: left; }
+.big-answer { font: 400 clamp(26px, 4vw, 34px)/1.3 var(--display); margin: 0 auto 22px; text-align: center; max-width: 30em; }
+.big-answer em { color: var(--hot); font-style: italic; }
+ul.caveats { color: var(--muted); font-size: 16px; max-width: 38em; margin: 0 auto; padding-left: 20px; } ul.caveats li { margin: 6px 0; }
+footer { margin-top: 80px; text-align: center; font-size: 15px; color: var(--muted); }
+footer .rule { margin-bottom: 18px; }
+footer p { margin: 8px auto; max-width: 40em; }
+footer b { font-weight: 500; font-variant: small-caps; letter-spacing: .12em; text-transform: lowercase; }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="/">← plottwist</a>
+  <header class="mast">
+    <div class="rule"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M11 1h2v2h2v2h-2v2.2c2 .5 3.5 2.2 3.5 4.3 0 1.3-.5 2.4-1.4 3.2l1.4 5.3H7.5l1.4-5.3A4.4 4.4 0 0 1 7.5 11.5c0-2.1 1.5-3.8 3.5-4.3V5H9V3h2V1zM6 20h12v3H6z"/></svg></div>
+    <p class="kicker">The World Chess Championship · MDCCCLXXXVI – MMXXVI</p>
+    <h1>The <em>Long</em> Game</h1>
+    <p class="dek">It is said the championship drags. Is Gukesh against Sindarov unusually long, or is this simply what title chess has always looked like? Every match since 1886, in moves, hours and days.</p>
+    <div class="rule" style="max-width:260px"><svg viewBox="0 0 24 24" aria-hidden="true" style="width:9px;height:9px"><path fill="currentColor" d="M12 0 24 12 12 24 0 12z"/></svg></div>
+  </header>
+
+  <div class="verdict"><b id="verdict-head">…</b><p id="verdict-sub"></p></div>
+  <div class="board" role="group" aria-label="2026 against history">
+    <div class="board-title">Geneva 2026 · against the record</div>
+    <div class="tiles">
+      <div class="tile"><div class="k">Moves per game</div><div class="plaques" id="t-moves"></div><div class="c" id="t-moves-c"></div></div>
+      <div class="tile"><div class="k">Hours per game</div><div class="plaques" id="t-hours"></div><div class="c" id="t-hours-c"></div></div>
+      <div class="tile"><div class="k">Games in the match</div><div class="plaques" id="t-games"></div><div class="c" id="t-games-c"></div></div>
+    </div>
+  </div>
+  <div class="live" id="live"><span class="pip"></span><span id="live-txt">Using games saved on 30 Nov 2026.</span></div>
+
+  <section id="s-matches">
+    <h2>Every title match, game by game</h2>
+    <p class="lede">Each dot is one classical game, placed by how many moves it lasted. The dark tick is the match average. Tiebreak rapid games and forfeits are left out.</p>
+    <div class="controls" role="group" aria-label="Sort matches">
+      <button data-sort="year" aria-pressed="true">Oldest first</button>
+      <button data-sort="avg" aria-pressed="false">Longest games</button>
+      <button data-sort="n" aria-pressed="false">Most games</button>
+    </div>
+    <div class="legend"><span><i></i>one game</span><span><i class="bar"></i>match average</span><span><i class="hot"></i>Gukesh–Sindarov 2026</span></div>
+    <div class="chart" id="c-matches"></div>
+    <p class="note" id="n-matches"></p>
+    <details><summary>Show as a table</summary><div id="tbl-matches"></div></details>
+  </section>
+
+  <section id="s-hours">
+    <h2>How long is a game, really?</h2>
+    <p class="lede">Clocks only show up in the public record from 2021, when Lichess began broadcasting each move's clock time. Each dot is one game's real playing time, both players' thinking added together.</p>
+    <div class="chart" id="c-hours"></div>
+    <p class="note" id="n-hours"></p>
+  </section>
+
+  <section id="s-moves">
+    <h2>The move that eats the clock</h2>
+    <p class="lede">Average minutes a player spends on each move number. The first dozen moves are memorised preparation and fly by. Then the players leave their homework and the clock starts to bleed.</p>
+    <div class="controls" role="group" aria-label="Compare with">
+      <button data-cmp="all" aria-pressed="true">2021–24 together</button>
+      <button data-cmp="2021" aria-pressed="false">2021</button>
+      <button data-cmp="2023" aria-pressed="false">2023</button>
+      <button data-cmp="2024" aria-pressed="false">2024</button>
+    </div>
+    <div class="legend"><span><i class="line" style="background:var(--dot)"></i><span id="lg-base">2021–24 matches</span></span><span><i class="line hot"></i>2026 so far</span></div>
+    <div class="chart" id="c-moves"></div>
+    <p class="note" id="n-moves"></p>
+  </section>
+
+  <section id="s-days">
+    <h2>On the calendar</h2>
+    <p class="lede">First game to last game, for every match since 2000 with exact dates in the record. Older matches went on for months: 1984 was stopped after 48 games with no winner.</p>
+    <div class="chart" id="c-days"></div>
+    <p class="note">2026 is shown at its scheduled length (24 Nov – 12 Dec). It ends sooner if someone reaches 7½ points.</p>
+  </section>
+
+  <section>
+    <h2>So, is it too long?</h2>
+    <p class="big-answer" id="answer"></p>
+    <ul class="caveats">
+      <li>Move counts are full moves (a White move plus a Black reply). A game decided on White's move still counts as a full move.</li>
+      <li>Playing time is worked out from the clocks: each player's starting time, plus time added at move 40 and 60 and the 30-second increment, minus what was left. It leaves out breaks and anything off the clock, so the time in the hall runs a few minutes longer.</li>
+      <li>Moves after move 60 are rare, so the averages there rest on few games and are not drawn.</li>
+      <li>2026 games 4 and 5 have playing time from the final clock readings only, so they are missing from the per-move chart unless the page could reach Lichess when you opened it.</li>
+      <li>The list of matches follows Lichess's World Championship collection, which counts Lasker–Janowski 1909 and Kasparov's 1993 and 1995 matches, and skips the FIDE knockout years.</li>
+    </ul>
+  </section>
+
+  <footer>
+    <div class="rule"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M11 1h2v2h2v2h-2v2.2c2 .5 3.5 2.2 3.5 4.3 0 1.3-.5 2.4-1.4 3.2l1.4 5.3H7.5l1.4-5.3A4.4 4.4 0 0 1 7.5 11.5c0-2.1 1.5-3.8 3.5-4.3V5H9V3h2V1zM6 20h12v3H6z"/></svg></div>
+    <p><b>Data.</b> Games 1886–2026: <a href="https://lichess.org/page/world-championships">Lichess World Championship studies and broadcasts</a> (Lichess data is released under CC0), as compiled in <a href="https://github.com/michael1241/wcc_analysis">michael1241/wcc_analysis</a>. 2026 games 4–5 move text: <a href="https://github.com/Sourabhjoshi1/Chess-Depth">ChessDepth</a>; final clocks and live updates: <a href="https://lichess.org/broadcast/fide-world-chess-championship-2026/qfkdt8mn">Lichess broadcast API</a>.</p>
+    <p>Charts: <a href="https://d3js.org">D3</a>. Made for <a href="/">plottwist</a>. © 2026 plottwist. Code and design all rights reserved.</p>
+  </footer>
+</main>
+<div id="tip" role="tooltip"></div>
+
+<script>
+(async function () {
+const LIVE_URL = "https://lichess.org/api/broadcast/qfkdt8mn.pgn";
+const data = await fetch("data.json").then(r => r.json());
+const tip = document.getElementById("tip");
+const fmt1 = d3.format(".1f");
+
+/* ---------- PGN parsing (mirrors process.py) for the live 2026 refresh ---------- */
+function bonus(tc, move) {
+  if (tc === "2021") return (move === 40 ? 3600 : 0) + (move === 60 ? 900 : 0) + (move >= 61 ? 30 : 0);
+  return (move === 40 ? 1800 : 0) + (move >= 41 ? 30 : 0);
+}
+function parseGame(txt) {
+  const headers = {}; txt.replace(/^\[(\w+) "(.*)"\]$/gm, (_, k, v) => (headers[k] = v));
+  const body = txt.split("\n").filter(l => !l.startsWith("[")).join("\n");
+  const sans = [], clk = []; let depth = 0, i = 0;
+  while (i < body.length) {
+    const c = body[i];
+    if (c === "{") { const j = body.indexOf("}", i); const seg = body.slice(i, j);
+      if (!depth && sans.length) { const m = seg.match(/\[%clk (\d+):(\d+):(\d+(?:\.\d+)?)\]/); if (m) clk[sans.length - 1] = +m[1] * 3600 + +m[2] * 60 + +m[3]; }
+      i = j + 1; continue; }
+    if (c === "(") { depth++; i++; continue; } if (c === ")") { depth--; i++; continue; }
+    if (/\s/.test(c)) { i++; continue; }
+    let j = i; while (j < body.length && !/[\s{}();]/.test(body[j])) j++;
+    let tok = body.slice(i, j); i = j; if (depth) continue;
+    tok = tok.replace(/^\d+\.+/, "");
+    if (!tok || tok[0] === "$" || ["1-0", "0-1", "1/2-1/2", "*"].includes(tok)) continue;
+    sans.push(tok);
+  }
+  for (let k = 0; k < sans.length; k++) if (clk[k] === undefined) clk[k] = null;
+  return { headers, sans, clk };
+}
+function thinks(clk, tc) {
+  clk = clk.slice(); while (clk.length && clk[clk.length - 1] == null) clk.pop();
+  if (!clk.length || clk.filter(c => c == null).length > 6) return null;
+  const prev = [7200, 7200], pending = [[], []], out = new Array(clk.length).fill(0);
+  clk.forEach((t, p) => { const side = p % 2, move = (p >> 1) + 1; prev[side] += bonus(tc, move);
+    if (t == null) { pending[side].push(p); return; }
+    const plies = pending[side].concat(p), th = Math.max(0, prev[side] - t);
+    plies.forEach(q => (out[q] = Math.round(th / plies.length))); pending[side] = []; prev[side] = t; });
+  return out;
+}
+const short = n => ({ "Gukesh D": "Gukesh" }[n] || n.split(",")[0].trim());
+
+async function liveRefresh() {
+  const el = document.getElementById("live"), txt = document.getElementById("live-txt");
+  try {
+    const ctl = new AbortController(); setTimeout(() => ctl.abort(), 8000);
+    const pgn = await fetch(LIVE_URL, { signal: ctl.signal }).then(r => { if (!r.ok) throw 0; return r.text(); });
+    const games = pgn.split(/\n(?=\[Event )/).map(parseGame)
+      .filter(g => g.headers.Result && g.headers.Result !== "*" && g.sans.length >= 2)
+      .sort((a, b) => parseFloat(a.headers.Round) - parseFloat(b.headers.Round));
+    const m = data.matches.find(x => x.id === "2026"), c = data.clocked.find(x => x.id === "2026");
+    if (!games.length || games.length < m.len.length) throw 0;
+    const old = Object.fromEntries(c.games.map(g => [g.g, g]));
+    m.len = games.map(g => (g.sans.length + 1) >> 1);
+    m.res = games.map(g => g.headers.Result === "1-0" ? "1" : g.headers.Result === "0-1" ? "0" : "=");
+    m.white = games.map(g => short(g.headers.White));
+    c.games = games.map((g, k) => { const t = thinks(g.clk, "2024");
+      return t ? { g: k + 1, t, s: t.reduce((a, b) => a + b, 0) } : old[k + 1]; }).filter(Boolean);
+    el.classList.add("on"); txt.textContent = `Live from Lichess: ${games.length} game${games.length > 1 ? "s" : ""} finished so far.`;
+    return true;
+  } catch (e) { txt.textContent = "Using games saved on 30 Nov 2026 (couldn't reach Lichess for newer ones)."; return false; }
+}
+
+/* ---------- helpers ---------- */
+const mean = a => a.reduce((s, x) => s + x, 0) / a.length;
+function points(m) {
+  const pts = {};
+  m.len.forEach((_, i) => { const w = m.white[i], b = m.players.find(p => p !== w) || m.players[1];
+    pts[w] ??= 0; pts[b] ??= 0; const r = m.res[i];
+    if (r === "1") pts[w] += 1; else if (r === "0") pts[b] += 1; else { pts[w] += .5; pts[b] += .5; } });
+  return pts;
+}
+const half = x => (Math.floor(x) || (x % 1 ? "" : "0")) + (x % 1 ? "½" : "");
+function label(m) {
+  if (m.id === "2026") return "Gukesh – Sindarov";
+  const pts = points(m), names = Object.keys(pts).sort((a, b) => pts[b] - pts[a]);
+  return names.slice(0, 2).join(" – ");
+}
+function score(m) { const pts = points(m), n = Object.keys(pts).sort((a, b) => pts[b] - pts[a]); return n.slice(0, 2).map(k => `${k} ${half(pts[k])}`).join(", "); }
+function showTip(ev, html) { tip.innerHTML = html; tip.style.opacity = 1;
+  const x = Math.min(ev.clientX + 14, innerWidth - tip.offsetWidth - 8), y = ev.clientY + 16 + tip.offsetHeight > innerHeight ? ev.clientY - tip.offsetHeight - 12 : ev.clientY + 16;
+  tip.style.left = x + "px"; tip.style.top = y + "px"; }
+const hideTip = () => (tip.style.opacity = 0);
+function resultText(m, i) { const w = m.white[i], b = m.players.find(p => p !== w) || "";
+  return m.res[i] === "=" ? "Draw" : `${m.res[i] === "1" ? w : b} won`; }
+function gameHours(c) { return c.games.map(g => g.s / 3600); }
+
+/* ---------- headline ---------- */
+const plaque = (v, cap, hot) => `<span class="plaque${hot ? " hot" : ""}">${v}<small>${cap}</small></span>`;
+function headline() {
+  const hist = data.matches.filter(m => m.id !== "2026"), now = data.matches.find(m => m.id === "2026");
+  const allMoves = hist.flatMap(m => m.len), nowAvg = mean(now.len), histAvg = mean(allMoves);
+  const pct = allMoves.filter(x => x < nowAvg).length / allMoves.length;
+  const recent = data.clocked.filter(c => c.id !== "2026"), recentH = mean(recent.flatMap(gameHours));
+  const nowH = mean(gameHours(data.clocked.find(c => c.id === "2026")));
+  const nGames = hist.map(m => m.len.length).sort((a, b) => a - b), medGames = d3.median(nGames);
+  document.getElementById("t-moves").innerHTML = plaque(fmt1(nowAvg), "2026", true) + plaque(fmt1(histAvg), "all-time");
+  document.getElementById("t-moves-c").textContent = `Against all ${allMoves.length} title games since 1886`;
+  document.getElementById("t-hours").innerHTML = plaque(fmt1(nowH), "2026", true) + plaque(fmt1(recentH), "2021–24");
+  document.getElementById("t-games").innerHTML = plaque(14, "2026", true) + plaque(medGames, "typical");
+  document.getElementById("t-hours-c").textContent = "Against the 2021, 2023 and 2024 matches";
+  document.getElementById("t-games-c").textContent = "Fourteen at most. The 1984 match ran to 48.";
+  const longer = nowAvg > histAvg * 1.05 || nowH > recentH * 1.05, shorter = nowAvg < histAvg * .95 && nowH <= recentH * 1.02;
+  document.getElementById("verdict-head").textContent = longer ? "Yes, a little longer than usual." : shorter ? "No. If anything, it's on the short side." : "No. It's par for the course.";
+  document.getElementById("verdict-sub").textContent =
+    `After ${now.len.length} game${now.len.length > 1 ? "s" : ""}, Gukesh and Sindarov average ${fmt1(nowAvg)} moves and ${fmt1(nowH)} hours a game. ` +
+    `That's ${nowAvg < histAvg ? "shorter" : "longer"} than ${Math.round((nowAvg < histAvg ? 1 - pct : pct) * 100)}% of title games ever played, and ${nowH < recentH ? "a bit quicker than" : "about the same as"} the last three matches.`;
+  const peak = peakMove("all");
+  document.getElementById("answer").innerHTML =
+    `Not by the numbers. Title games have hovered around <em>${Math.round(histAvg)} moves</em> for 140 years, modern ones take <em>about ${Math.round(recentH)} hours</em>, and fourteen games in under three weeks is short by historical standards. The slow part was always there: it's around <em>move ${peak.mv}</em>, when the preparation runs out.`;
+}
+
+/* ---------- chart 1: matches ---------- */
+let sortKey = "year";
+function drawMatches() {
+  const root = d3.select("#c-matches").html(""), W = root.node().clientWidth - 20;
+  const narrow = W < 520, labW = narrow ? 118 : 200, cntW = 34, rowH = narrow ? 22 : 20;
+  const ms = data.matches.slice().map(m => ({ ...m, avg: mean(m.len) }));
+  ms.sort(sortKey === "year" ? (a, b) => a.year - b.year || a.id.localeCompare(b.id) : sortKey === "avg" ? (a, b) => b.avg - a.avg : (a, b) => b.len.length - a.len.length);
+  const maxLen = d3.max(ms, m => d3.max(m.len));
+  const x = d3.scaleLinear().domain([0, Math.ceil(maxLen / 20) * 20]).range([labW, W - cntW - 14]);
+  const H = ms.length * rowH + 30;
+  const svg = root.append("svg").attr("viewBox", `0 0 ${W} ${H}`).attr("role", "img").attr("aria-label", "Moves per game for every World Championship match");
+  const g = svg.append("g").attr("transform", "translate(0,22)");
+  g.append("g").attr("class", "grid").selectAll("line").data(x.ticks(narrow ? 4 : 7)).join("line").attr("x1", x).attr("x2", x).attr("y1", -4).attr("y2", ms.length * rowH);
+  svg.append("g").selectAll("text").data(x.ticks(narrow ? 4 : 7)).join("text").attr("x", x).attr("y", 12).attr("text-anchor", "middle").text(d => d);
+  svg.append("text").attr("x", W - cntW + 4).attr("y", 12).text("games");
+  const rows = g.selectAll("g.r").data(ms, d => d.id).join("g").attr("class", "r").attr("transform", (d, i) => `translate(0,${i * rowH})`);
+  rows.append("rect").attr("class", d => "row-bg" + (d.id === "2026" ? " hot" : "")).attr("x", 0).attr("width", W).attr("height", rowH);
+  rows.append("text").attr("class", d => "lbl" + (d.id === "2026" ? " hot" : "")).attr("x", 4).attr("y", rowH / 2 + 4)
+    .text(d => `${d.id === "1910a" ? "1910" : d.id === "1910b" ? "1910" : d.year}  ${narrow ? label(d).replace(" – ", "–") : label(d)}`)
+    .each(function () { const n = this; while (n.getComputedTextLength() > labW - 8 && n.textContent.length > 6) n.textContent = n.textContent.slice(0, -2) + "…"; });
+  rows.append("line").attr("class", "grid").attr("x1", labW).attr("x2", W - cntW - 14).attr("y1", rowH / 2).attr("y2", rowH / 2).style("stroke", "var(--line)");
+  rows.each(function (m) {
+    const r = d3.select(this), hot = m.id === "2026";
+    r.selectAll("circle").data(m.len.map((l, i) => ({ l, i }))).join("circle").attr("class", "gdot" + (hot ? " hot" : ""))
+      .attr("cx", d => x(d.l)).attr("cy", rowH / 2).attr("r", hot ? 5 : 4)
+      .on("pointermove", (ev, d) => showTip(ev, `<b>${m.year} · Game ${d.i + 1}</b><br>${d.l} moves · ${resultText(m, d.i)}`)).on("pointerleave", hideTip);
+    r.append("line").attr("class", "avg" + (hot ? " hot" : "")).attr("x1", x(m.avg)).attr("x2", x(m.avg)).attr("y1", rowH / 2 - 7).attr("y2", rowH / 2 + 7);
+    r.append("rect").attr("x", labW - 4).attr("width", x(m.avg) - labW + 4).attr("height", rowH).attr("fill", "transparent")
+      .lower().on("pointermove", ev => showTip(ev, `<b>${m.year}: ${label(m)}</b><br>${score(m)}<br>${m.len.length} games · avg ${fmt1(m.avg)} moves · longest ${d3.max(m.len)}${m.forfeits ? `<br>${m.forfeits} forfeit not counted` : ""}`)).on("pointerleave", hideTip);
+    r.append("text").attr("x", W - cntW + 6).attr("y", rowH / 2 + 4).attr("class", hot ? "hot" : null).text(m.len.length + (hot ? "/14" : ""));
+  });
+  rows.select(".row-bg").lower();
+  const longest = ms.flatMap(m => m.len.map((l, i) => ({ m, l, i }))).sort((a, b) => b.l - a.l)[0];
+  document.getElementById("n-matches").textContent = `Longest title game on record: ${longest.m.year} game ${longest.i + 1}, ${longest.l} moves. Shortest match average: ${fmt1(d3.min(ms.filter(m=>m.id!=="2026"), m => m.avg))} moves (${ms.filter(m=>m.id!=="2026").sort((a, b) => a.avg - b.avg)[0].year}).`;
+  // table
+  const t = ms.slice().sort((a, b) => a.year - b.year).map(m => `<tr><td>${m.year} ${label(m)}</td><td>${m.len.length}</td><td>${fmt1(m.avg)}</td><td>${d3.max(m.len)}</td></tr>`).join("");
+  document.getElementById("tbl-matches").innerHTML = `<table><thead><tr><th>Match</th><th>Games</th><th>Avg moves</th><th>Longest</th></tr></thead><tbody>${t}</tbody></table>`;
+}
+
+/* ---------- chart 2: hours ---------- */
+function drawHours() {
+  const root = d3.select("#c-hours").html(""), W = root.node().clientWidth - 20, narrow = W < 520;
+  const labW = narrow ? 92 : 150, rowH = 46, cs = data.clocked;
+  const names = { "2021": "Carlsen–Nepo", "2023": "Ding–Nepo", "2024": "Gukesh–Ding", "2026": "Gukesh–Sindarov" };
+  const x = d3.scaleLinear().domain([0, 8]).range([labW, W - 12]);
+  const H = cs.length * rowH + 40;
+  const svg = root.append("svg").attr("viewBox", `0 0 ${W} ${H}`).attr("role", "img").attr("aria-label", "Hours of playing time per game, 2021 to 2026");
+  svg.append("g").attr("class", "grid").selectAll("line").data(x.ticks(8)).join("line").attr("x1", x).attr("x2", x).attr("y1", 22).attr("y2", H - 14);
+  svg.append("g").selectAll("text").data(x.ticks(8)).join("text").attr("x", x).attr("y", 12).attr("text-anchor", "middle").text(d => d + "h");
+  cs.forEach((c, i) => {
+    const hot = c.id === "2026", y = 22 + i * rowH + rowH / 2, hs = gameHours(c), m = data.matches.find(mm => mm.id === c.id);
+    if (hot) svg.append("rect").attr("class", "row-bg hot").attr("x", 0).attr("y", y - rowH / 2).attr("width", W).attr("height", rowH);
+    svg.append("text").attr("class", "lbl" + (hot ? " hot" : "")).attr("x", 4).attr("y", y - 2).text(c.id);
+    svg.append("text").attr("x", 4).attr("y", y + 13).attr("class", hot ? "hot" : null).style("font-weight", 400).text(names[c.id]);
+    // simple dodge so overlapping games stack
+    const placed = [];
+    c.games.slice().sort((a, b) => a.s - b.s).forEach(gm => {
+      const cx = x(gm.s / 3600); let k = 0; while (placed.some(p => Math.abs(p.cx - cx) < 9 && p.k === k)) k++;
+      placed.push({ cx, k, gm });
+    });
+    svg.append("g").selectAll("circle").data(placed).join("circle").attr("class", "gdot" + (hot ? " hot" : ""))
+      .attr("cx", d => d.cx).attr("cy", d => y + (d.k % 2 ? 1 : -1) * Math.ceil(d.k / 2) * 8).attr("r", hot ? 5 : 4.5)
+      .on("pointermove", (ev, d) => { const gi = d.gm.g - 1; const h = Math.floor(d.gm.s / 3600), mi = Math.round(d.gm.s % 3600 / 60);
+        showTip(ev, `<b>${c.id} · Game ${d.gm.g}</b><br>${h}h ${mi}m on the clock · ${m.len[gi]} moves<br>${resultText(m, gi)}`); }).on("pointerleave", hideTip);
+    const a = mean(hs);
+    svg.append("line").attr("class", "avg" + (hot ? " hot" : "")).attr("x1", x(a)).attr("x2", x(a)).attr("y1", y - 16).attr("y2", y + 16);
+    svg.append("text").attr("x", x(a) + 4).attr("y", y - 12).attr("class", hot ? "hot" : null).text(fmt1(a) + "h avg");
+  });
+  const all = cs.flatMap(c => c.games.map(g => ({ c, g }))).sort((a, b) => b.g.s - a.g.s)[0];
+  const m = data.matches.find(mm => mm.id === all.c.id);
+  document.getElementById("n-hours").textContent = `The outlier is ${all.c.id} game ${all.g.g}: ${m.len[all.g.g - 1]} moves and ${fmt1(all.g.s / 3600)} hours of clock time, the longest game in title-match history.`;
+}
+
+/* ---------- chart 3: think time by move ---------- */
+let cmp = "all";
+function byMove(ids, minGames) {
+  const acc = [];
+  data.clocked.filter(c => ids.includes(c.id)).forEach(c => c.games.forEach(g => { if (!g.t) return;
+    for (let mv = 1; mv <= Math.ceil(g.t.length / 2); mv++) { const pl = g.t.slice(2 * (mv - 1), 2 * mv); (acc[mv] ??= []).push(mean(pl)); } }));
+  return acc.map((v, mv) => v && v.length >= minGames ? { mv, s: mean(v), n: v.length } : null).filter(d => d && d.mv <= 60);
+}
+function peakMove(which) { const ids = which === "all" ? ["2021", "2023", "2024"] : [which]; return byMove(ids, 5).sort((a, b) => b.s - a.s)[0]; }
+function drawMoves() {
+  const root = d3.select("#c-moves").html(""), W = root.node().clientWidth - 20, narrow = W < 520, H = narrow ? 260 : 320;
+  const ids = cmp === "all" ? ["2021", "2023", "2024"] : [cmp];
+  document.getElementById("lg-base").textContent = cmp === "all" ? "2021–24 matches" : `${cmp} match`;
+  const base = byMove(ids, cmp === "all" ? 8 : 4), now = byMove(["2026"], 2);
+  const M = { l: 34, r: 10, t: 16, b: 44 };
+  const x = d3.scaleLinear().domain([1, 60]).range([M.l, W - M.r]);
+  const y = d3.scaleLinear().domain([0, Math.max(d3.max(base, d => d.s), d3.max(now, d => d.s) || 0) / 60 * 1.1]).nice().range([H - M.b, M.t]);
+  const svg = root.append("svg").attr("viewBox", `0 0 ${W} ${H}`).attr("role", "img").attr("aria-label", "Average minutes per move by move number");
+  svg.append("rect").attr("x", x(41)).attr("width", x(60) - x(41)).attr("y", M.t).attr("height", H - M.b - M.t).attr("fill", "var(--line)").attr("opacity", .35);
+  svg.append("text").attr("x", x(41) + 4).attr("y", M.t + 12).text(narrow ? "+30s/move" : "after move 40: +30s a move");
+  svg.append("g").attr("class", "grid").selectAll("line").data(y.ticks(5)).join("line").attr("x1", M.l).attr("x2", W - M.r).attr("y1", y).attr("y2", y);
+  svg.append("g").selectAll("text").data(y.ticks(5)).join("text").attr("x", M.l - 6).attr("y", d => y(d) + 4).attr("text-anchor", "end").text(d => d + "m");
+  svg.append("g").selectAll("text").data([1, 10, 20, 30, 40, 50, 60]).join("text").attr("x", x).attr("y", H - M.b + 16).attr("text-anchor", "middle").text(d => d);
+  svg.append("text").attr("x", W - M.r).attr("y", H - 2).attr("text-anchor", "end").text("move number →");
+  const line = d3.line().x(d => x(d.mv)).y(d => y(d.s / 60)).curve(d3.curveMonotoneX);
+  svg.append("path").datum(base).attr("d", line).attr("fill", "none").attr("stroke", "var(--dot)").attr("stroke-width", 2.5);
+  svg.append("path").datum(now).attr("d", line).attr("fill", "none").attr("stroke", "var(--hot)").attr("stroke-width", 2);
+  const pk = base.slice().sort((a, b) => b.s - a.s)[0];
+  svg.append("circle").attr("cx", x(pk.mv)).attr("cy", y(pk.s / 60)).attr("r", 5).attr("fill", "var(--ink)").attr("stroke", "var(--paper)").attr("stroke-width", 2);
+  svg.append("text").attr("x", x(pk.mv) + 9).attr("y", y(pk.s / 60) - 6).attr("class", "lbl").text(`Move ${pk.mv}: ${fmt1(pk.s / 60)} min`);
+  // crosshair
+  const cross = svg.append("line").attr("stroke", "var(--ink)").attr("stroke-width", 1).attr("y1", M.t).attr("y2", H - M.b).style("opacity", 0);
+  svg.append("rect").attr("x", M.l).attr("width", W - M.l - M.r).attr("y", M.t).attr("height", H - M.t - M.b).attr("fill", "transparent")
+    .on("pointermove", ev => { const mv = Math.round(x.invert(d3.pointer(ev)[0])); const b = base.find(d => d.mv === mv), n = now.find(d => d.mv === mv);
+      cross.attr("x1", x(mv)).attr("x2", x(mv)).style("opacity", .4);
+      showTip(ev, `<b>Move ${mv}</b><br>${cmp === "all" ? "2021–24" : cmp}: ${b ? fmt1(b.s / 60) + " min (" + b.n + " games)" : "too few games"}<br>2026: ${n ? fmt1(n.s / 60) + " min (" + n.n + " games)" : "–"}`); })
+    .on("pointerleave", () => { cross.style("opacity", 0); hideTip(); });
+  const early = mean(base.filter(d => d.mv <= 10).map(d => d.s)), mid = mean(base.filter(d => d.mv >= 12 && d.mv <= 22).map(d => d.s));
+  const nClocked = data.clocked.find(c => c.id === "2026").games.filter(g => g.t).length;
+  document.getElementById("n-moves").textContent = `Moves 1–10 average ${Math.round(early)} seconds each. Moves 12–22 average ${fmt1(mid / 60)} minutes, about ${Math.round(mid / early)} times as long. The 2026 line is based on ${nClocked} game${nClocked > 1 ? "s" : ""} so far, so it is jumpy.`;
+}
+
+/* ---------- chart 4: days ---------- */
+function drawDays() {
+  const root = d3.select("#c-days").html(""), W = root.node().clientWidth - 20, narrow = W < 520;
+  const rows = data.matches.filter(m => m.dates).map(m => ({ id: m.year + "", name: label(m), n: m.len.length + (m.forfeits || 0), days: (new Date(m.dates[1]) - new Date(m.dates[0])) / 864e5 + 1 }));
+  rows.push({ id: "2026", name: "Gukesh – Sindarov", n: 14, days: (new Date("2026-12-12") - new Date("2026-11-24")) / 864e5 + 1, hot: true });
+  const labW = narrow ? 118 : 200, rowH = 22, H = rows.length * rowH + 24;
+  const x = d3.scaleLinear().domain([0, 30]).range([labW, W - 70]);
+  const svg = root.append("svg").attr("viewBox", `0 0 ${W} ${H}`).attr("role", "img").attr("aria-label", "Calendar days from first to last game, 2000 to 2026");
+  svg.append("g").attr("class", "grid").selectAll("line").data(x.ticks(narrow ? 3 : 6)).join("line").attr("x1", x).attr("x2", x).attr("y1", 18).attr("y2", H);
+  svg.append("g").selectAll("text").data(x.ticks(narrow ? 3 : 6)).join("text").attr("x", x).attr("y", 12).attr("text-anchor", "middle").text(d => d + "d");
+  const r = svg.selectAll("g.r").data(rows).join("g").attr("transform", (d, i) => `translate(0,${22 + i * rowH})`);
+  r.append("text").attr("class", d => "lbl" + (d.hot ? " hot" : "")).attr("x", 4).attr("y", 15).text(d => `${d.id}  ${narrow ? d.name.replace(" – ", "–") : d.name}`)
+    .each(function () { const n = this; while (n.getComputedTextLength() > labW - 8) n.textContent = n.textContent.slice(0, -2) + "…"; });
+  r.append("rect").attr("x", labW).attr("y", 5).attr("height", 12).attr("rx", 2).attr("width", d => x(d.days) - labW).attr("fill", d => d.hot ? "var(--hot)" : "var(--dot)").attr("fill-opacity", d => d.hot ? .9 : .6)
+    .on("pointermove", (ev, d) => showTip(ev, `<b>${d.id}: ${d.name}</b><br>${d.days} days, ${d.n} classical games${d.hot ? " (scheduled)" : ""}`)).on("pointerleave", hideTip);
+  r.append("text").attr("x", d => x(d.days) + 6).attr("y", 15).attr("class", d => d.hot ? "hot" : null).text(d => narrow ? `${d.days}d · ${d.n}g` : `${d.days}d · ${d.n} games`);
+}
+
+function drawAll() { headline(); drawMatches(); drawHours(); drawMoves(); drawDays(); }
+document.querySelectorAll("[data-sort]").forEach(b => b.onclick = () => { sortKey = b.dataset.sort;
+  document.querySelectorAll("[data-sort]").forEach(o => o.setAttribute("aria-pressed", o === b)); drawMatches(); });
+document.querySelectorAll("[data-cmp]").forEach(b => b.onclick = () => { cmp = b.dataset.cmp;
+  document.querySelectorAll("[data-cmp]").forEach(o => o.setAttribute("aria-pressed", o === b)); drawMoves(); });
+let rz; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(drawAll, 150); });
+addEventListener("scroll", hideTip, { passive: true });
+drawAll();
+if (await liveRefresh()) drawAll();
+})();
+</script>
+</body>
+</html>
